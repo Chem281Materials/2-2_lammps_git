@@ -21,8 +21,11 @@
 #include "comm.h"
 #include "domain.h"
 #include "error.h"
+#include "fix.h"
+#include "fix_deform.h"
 #include "force.h"
 #include "group.h"
+#include "hashlittle.h"
 #include "input.h"
 #include "math_const.h"
 #include "math_eigen.h"
@@ -32,7 +35,6 @@
 #include "molecule.h"
 #include "neighbor.h"
 #include "random_mars.h"
-#include "random_park.h"
 #include "respa.h"
 #include "rigid_const.h"
 #include "tokenizer.h"
@@ -41,7 +43,7 @@
 
 #include <cmath>
 #include <cstring>
-#include <unordered_map>
+#include <map>
 #include <utility>
 
 using namespace LAMMPS_NS;
@@ -62,8 +64,6 @@ FixRigidSmall::FixRigidSmall(LAMMPS *lmp, int narg, char **arg) :
   id_dilate(nullptr), id_gravity(nullptr), onemols(nullptr)
 {
   int i;
-
-  if (comm->me == 0) utils::logmesg(lmp,"Fix {} setup ...\n", style);
 
   scalar_flag = 1;
   extscalar = 0;
@@ -136,7 +136,7 @@ FixRigidSmall::FixRigidSmall(LAMMPS *lmp, int narg, char **arg) :
           error->all(FLERR,"Variable {} for fix {} custom does not exist", arg[4]+2, style);
         if (input->variable->atomstyle(ivariable) == 0)
           error->all(FLERR,"Fix {} custom variable {} is not atom-style variable", style, arg[4]+2);
-        auto *value = new double[nlocal];
+        auto value = new double[nlocal];
         input->variable->compute_atom(ivariable,0,value,1,0);
         int minval = INT_MAX;
         for (i = 0; i < nlocal; i++)
@@ -525,14 +525,14 @@ void FixRigidSmall::init()
   // if earlyflag, warn if any post-force fixes come after a rigid fix
 
   int count = 0;
-  for (const auto &ifix : modify->get_fix_list())
+  for (auto &ifix : modify->get_fix_list())
     if (ifix->rigid_flag) count++;
   if (count > 1 && comm->me == 0)
     error->warning(FLERR, "More than one fix rigid command");
 
   if (earlyflag) {
     bool rflag = false;
-    for (const auto &ifix : modify->get_fix_list()) {
+    for (auto &ifix : modify->get_fix_list()) {
       if (ifix->rigid_flag) rflag = true;
       if ((comm->me == 0) && rflag && (ifix->setmask() & POST_FORCE) && !ifix->rigid_flag)
         error->warning(FLERR,"Fix {} with ID {} alters forces after fix {}",
@@ -555,16 +555,26 @@ void FixRigidSmall::init()
   // error if a fix changing the box comes before rigid fix
 
   bool boxflag = false;
-  for (const auto &ifix : modify->get_fix_list()) {
+  for (auto &ifix : modify->get_fix_list()) {
     if (boxflag && utils::strmatch(ifix->style,"^rigid"))
         error->all(FLERR,"Rigid fixes must come before any box changing fix");
     if (ifix->box_change) boxflag = true;
   }
 
+  // check for fix deform with V_REMAP set
+
+  deform_vremap = 0;
+  const auto &fixes = modify->get_fix_list();
+  for (const auto &fix : fixes)
+    if (utils::strmatch(fix->style,"^deform")) {
+      if ((dynamic_cast<FixDeform *>(fix))->remapflag == Domain::V_REMAP)
+        deform_vremap = 1;
+    }
+
   // add gravity forces based on gravity vector from fix
 
   if (id_gravity) {
-    auto *ifix = modify->get_fix_by_id(id_gravity);
+    auto ifix = modify->get_fix_by_id(id_gravity);
     if (!ifix) error->all(FLERR,"Fix {} cannot find fix gravity ID {}", style, id_gravity);
     if (!utils::strmatch(ifix->style,"^gravity"))
       error->all(FLERR,"Fix {} gravity fix ID {} is not a gravity fix style", style, id_gravity);
@@ -789,7 +799,8 @@ void FixRigidSmall::initial_integrate(int vflag)
      due to first-time definition of rigid body in setup_bodies_static()
      or due to box flip
    also adjust imagebody = rigid body image flags, due to xcm remap
-   then communicate bodies so other procs will know of changes to body xcm
+   also remap vcm if xcm crosses periodic shearing boundary
+   then communicate bodies so other procs will know of changes to body xcm/vcm
    then adjust xcmimage flags of all atoms in bodies via image_shift()
      for two effects
      (1) change in true image flags due to pbc() call during exchange
@@ -797,18 +808,17 @@ void FixRigidSmall::initial_integrate(int vflag)
    xcmimage flags are always -1,0,-1 so that body can be unwrapped
      around in-box xcm and stay close to simulation box
    if just inferred unwrapped from atom image flags,
-     then a body could end up very far away
-     when unwrapped by true image flags
-   then set_xv() will compute huge displacements every step to reset coords of
-     all the body atoms to be back inside the box, ditto for triclinic box flip
-     note: so just want to avoid that numeric problem?
+     then an unwrapped body could end up very far away from box
+   set_xv() would then compute huge displacements every step to
+     reset coords of all body atoms to be back inside the box,
+     ditto for triclinic box flip which could cause numeric problems
 ------------------------------------------------------------------------- */
 
 void FixRigidSmall::pre_neighbor()
 {
   for (int ibody = 0; ibody < nlocal_body; ibody++) {
     Body *b = &body[ibody];
-    domain->remap(b->xcm,b->image);
+    domain->remap(b->xcm,b->image,b->vcm);
   }
 
   nghost_body = 0;
@@ -968,9 +978,11 @@ void FixRigidSmall::apply_langevin_thermostat()
     gamma1 = -body[ibody].mass / t_period / ftm2v;
     gamma2 = sqrt(body[ibody].mass) * tsqrt *
       sqrt(24.0*boltz/t_period/dt/mvv2e) / ftm2v;
+    if (deform_vremap) remove_bias(ibody,vcm);
     langextra[ibody][0] = gamma1*vcm[0] + gamma2*(random->uniform()-0.5);
     langextra[ibody][1] = gamma1*vcm[1] + gamma2*(random->uniform()-0.5);
     langextra[ibody][2] = gamma1*vcm[2] + gamma2*(random->uniform()-0.5);
+    if (deform_vremap) restore_bias(ibody,vcm);
 
     gamma1 = -1.0 / t_period / ftm2v;
     gamma2 = tsqrt * sqrt(24.0*boltz/t_period/dt/mvv2e) / ftm2v;
@@ -992,6 +1004,37 @@ void FixRigidSmall::apply_langevin_thermostat()
 
     MathExtra::matvec(ex_space,ey_space,ez_space,tbody,&langextra[ibody][3]);
   }
+}
+
+/* ----------------------------------------------------------------------
+   remove velocity bias from VCM of Body ibody to leave thermal VCM
+------------------------------------------------------------------------- */
+
+void FixRigidSmall::remove_bias(int ibody, double *vcm)
+{
+  double lamda[3];
+  double *h_rate = domain->h_rate;
+  double *h_ratelo = domain->h_ratelo;
+
+  domain->x2lamda(body[ibody].xcm, lamda);
+  vbias[0] = h_rate[0] * lamda[0] + h_rate[5] * lamda[1] + h_rate[4] * lamda[2] + h_ratelo[0];
+  vbias[1] = h_rate[1] * lamda[1] + h_rate[3] * lamda[2] + h_ratelo[1];
+  vbias[2] = h_rate[2] * lamda[2] + h_ratelo[2];
+  vcm[0] -= vbias[0];
+  vcm[1] -= vbias[1];
+  vcm[2] -= vbias[2];
+}
+
+/* ----------------------------------------------------------------------
+   add back velocity bias to VCM of Body ibody removed by remove_bias()
+   assume remove_bias() was previously called
+------------------------------------------------------------------------- */
+
+void FixRigidSmall::restore_bias(int /*i*/, double *vcm)
+{
+  vcm[0] += vbias[0];
+  vcm[1] += vbias[1];
+  vcm[2] += vbias[2];
 }
 
 /* ---------------------------------------------------------------------- */
@@ -1411,11 +1454,6 @@ void FixRigidSmall::set_xv()
         MathExtra::omega_to_angmom(b->omega,exone,eyone,ezone,
                                    inertiaatom,angmom[i]);
       }
-      if (atom->quat_flag) {
-        quatatom = atom->quat[i];
-        MathExtra::quatquat(b->quat,orient[i],quatatom);
-        MathExtra::qnormalize(quatatom);
-      }
       if (eflags[i] & DIPOLE) {
         MathExtra::quat_to_mat(b->quat,p);
         MathExtra::matvec(p,dorient[i],mu[i]);
@@ -1584,7 +1622,7 @@ void FixRigidSmall::create_bodies(tagint *bodyID)
 
   int *proclist;
   memory->create(proclist,ncount,"rigid/small:proclist");
-  auto *inbuf = (InRvous *) memory->smalloc(ncount*sizeof(InRvous),"rigid/small:inbuf");
+  auto inbuf = (InRvous *) memory->smalloc(ncount*sizeof(InRvous),"rigid/small:inbuf");
 
   // setup buf to pass to rendezvous comm
   // one BodyMsg datum for each constituent atom
@@ -1600,7 +1638,7 @@ void FixRigidSmall::create_bodies(tagint *bodyID)
   m = 0;
   for (i = 0; i < nlocal; i++) {
     if (!(mask[i] & groupbit)) continue;
-    proclist[m] = std::hash<tagint>{}(bodyID[i]) % nprocs;
+    proclist[m] = hashlittle(&bodyID[i],sizeof(tagint),0) % nprocs;
     inbuf[m].me = me;
     inbuf[m].ilocal = i;
     inbuf[m].atomID = tag[i];
@@ -1619,7 +1657,7 @@ void FixRigidSmall::create_bodies(tagint *bodyID)
                                  0,proclist,
                                  rendezvous_body,0,buf,sizeof(OutRvous),
                                  (void *) this);
-  auto *outbuf = (OutRvous *) buf;
+  auto outbuf = (OutRvous *) buf;
 
   memory->destroy(proclist);
   memory->sfree(inbuf);
@@ -1661,20 +1699,20 @@ int FixRigidSmall::rendezvous_body(int n, char *inbuf,
   double *x,*xown,*rsqclose;
   double **bbox,**ctr;
 
-  auto *frsptr = (FixRigidSmall *) ptr;
+  auto frsptr = (FixRigidSmall *) ptr;
   Memory *memory = frsptr->memory;
   Error *error = frsptr->error;
   MPI_Comm world = frsptr->world;
 
   // setup hash
-  // use STL unordered_map instead of atom->map
+  // use STL map instead of atom->map
   //   b/c know nothing about body ID values specified by user
   // ncount = number of bodies assigned to me
   // key = body ID
   // value = index into Ncount-length data structure
 
-  auto *in = (InRvous *) inbuf;
-  std::unordered_map<tagint,int> hash;
+  auto in = (InRvous *) inbuf;
+  std::map<tagint,int> hash;
   tagint id;
 
   int ncount = 0;
@@ -1768,7 +1806,7 @@ int FixRigidSmall::rendezvous_body(int n, char *inbuf,
 
   int nout = n;
   memory->create(proclist,nout,"rigid/small:proclist");
-  auto *out = (OutRvous *) memory->smalloc(nout*sizeof(OutRvous),"rigid/small:out");
+  auto out = (OutRvous *) memory->smalloc(nout*sizeof(OutRvous),"rigid/small:out");
 
   for (i = 0; i < nout; i++) {
     proclist[i] = in[i].me;
@@ -1856,7 +1894,7 @@ void FixRigidSmall::setup_bodies_static()
   }
 
   // grow extended arrays and set extended flags for each particle
-  // orientflag = 4 if any particle stores ellipsoid or tri orientation or quat
+  // orientflag = 4 if any particle stores ellipsoid or tri orientation
   // orientflag = 1 if any particle stores line orientation
   // dorientflag = 1 if any particle stores dipole orientation
 
@@ -1864,7 +1902,6 @@ void FixRigidSmall::setup_bodies_static()
     if (atom->ellipsoid_flag) orientflag = 4;
     if (atom->line_flag) orientflag = 1;
     if (atom->tri_flag) orientflag = 4;
-    if (atom->quat_flag) orientflag = 4;
     if (atom->mu_flag) dorientflag = 1;
     grow_arrays(atom->nmax);
 
@@ -2182,7 +2219,7 @@ void FixRigidSmall::setup_bodies_static()
     xgc = body[ibody].xgc;
     double delta[3];
     MathExtra::sub3(xgc,xcm,delta);
-    domain->minimum_image_big(FLERR, delta);
+    domain->minimum_image_big(delta);
     MathExtra::transpose_matvec(ex,ey,ez,delta,body[ibody].xgc_body);
     MathExtra::add3(xcm,delta,xgc);
   }
@@ -2217,12 +2254,7 @@ void FixRigidSmall::setup_bodies_static()
                                 delta,displace[i]);
 
     if (extended) {
-      if (atom->quat_flag) {
-        quatatom = atom->quat[i];
-        MathExtra::qconjugate(b->quat,qc);
-        MathExtra::quatquat(qc,quatatom,orient[i]);
-        MathExtra::qnormalize(orient[i]);
-      } else if (eflags[i] & ELLIPSOID) {
+      if (eflags[i] & ELLIPSOID) {
         quatatom = ebonus[ellipsoid[i]].quat;
         MathExtra::qconjugate(b->quat,qc);
         MathExtra::quatquat(qc,quatatom,orient[i]);
@@ -2505,7 +2537,7 @@ void FixRigidSmall::readfile(int which, double **array, int *inbody)
 
   int nlocal = atom->nlocal;
 
-  std::unordered_map<tagint,int> hash;
+  std::map<tagint,int> hash;
   for (int i = 0; i < nlocal; i++)
     if (bodyown[i] >= 0) hash[atom->molecule[i]] = bodyown[i];
 
@@ -2534,7 +2566,7 @@ void FixRigidSmall::readfile(int which, double **array, int *inbody)
   if (nlines == 0) return;
   else if (nlines < 0) error->all(FLERR,"Fix {} infile has incorrect format", style);
 
-  auto *buffer = new char[CHUNK*MAXLINE];
+  auto buffer = new char[CHUNK*MAXLINE];
   int nread = 0;
   int me = comm->me;
 
@@ -2732,77 +2764,6 @@ void FixRigidSmall::write_restart_file(const char *file)
 
   memory->destroy(buf);
   if (comm->me == 0) fclose(fp);
-}
-
-
-/* ----------------------------------------------------------------------
-   randomize rigid body VCMs with respect to a given temperature KT
-     and adjust velocities of individual particles accordingly
-   mom_flag enforces zeroing of linear momentum for overall system
-   called by fix hmc command
-------------------------------------------------------------------------- */
-
-void FixRigidSmall::resample_momenta(int groupbit, int mom_flag, class RanPark *random, double KT)
-{
-  int nlocal = nlocal_body;
-  int ntotal = nghost_body;
-  int *mask = atom->mask;
-
-  double stdev, bmass, wbody[3], mbody[3];
-  double total_mass = 0;
-  Body *b;
-  double vcm[] = {0.0, 0.0, 0.0};
-
-  for (int ibody = 0; ibody < nlocal; ibody++) {
-    b = &body[ibody];
-    if (mask[b->ilocal] & groupbit) {
-      bmass = b->mass;
-      stdev = sqrt(KT / bmass);
-      total_mass += bmass;
-      for (int j = 0; j < 3; j++) {
-        b->vcm[j] = stdev * random->gaussian();
-        vcm[j] += b->vcm[j] * bmass;
-        if (b->inertia[j] > 0.0)
-          wbody[j] = sqrt(KT / b->inertia[j]) * random->gaussian();
-        else
-          wbody[j] = 0.0;
-      }
-    }
-    MathExtra::matvec(b->ex_space, b->ey_space, b->ez_space, wbody, b->omega);
-  }
-
-  if (mom_flag && (total_mass > 0.0)) {
-    for (int j = 0; j < 3; j++) vcm[j] /= total_mass;
-    for (int ibody = 0; ibody < nlocal; ibody++) {
-      if (mask[b->ilocal] & groupbit) {
-        b = &body[ibody];
-        for (int j = 0; j < 3; j++) b->vcm[j] -= vcm[j];
-      }
-    }
-  }
-
-  // forward communicate vcm and omega to ghost bodies
-
-  commflag = FINAL;
-  comm->forward_comm(this, 10);
-
-  // compute angular momenta of rigid bodies
-
-  for (int ibody = 0; ibody < ntotal; ibody++) {
-    b = &body[ibody];
-    MathExtra::omega_to_angmom(b->omega, b->ex_space, b->ey_space, b->ez_space, b->inertia,
-                               b->angmom);
-    MathExtra::transpose_matvec(b->ex_space, b->ey_space, b->ez_space, b->angmom, mbody);
-    MathExtra::quatvec(b->quat, mbody, b->conjqm);
-    b->conjqm[0] *= 2.0;
-    b->conjqm[1] *= 2.0;
-    b->conjqm[2] *= 2.0;
-    b->conjqm[3] *= 2.0;
-  }
-
-  // reset velocities of individual atoms
-
-  set_v();
 }
 
 /* ----------------------------------------------------------------------

@@ -28,7 +28,6 @@
 #include "error.h"
 
 #include <cstring>
-#include <utility>
 
 using namespace LAMMPS_NS;
 using namespace FixConst;
@@ -233,7 +232,7 @@ FixStoreState::FixStoreState(LAMMPS *lmp, int narg, char **arg) :
       if ((val.which == ArgInfo::UNKNOWN) || (argi.get_dim() > 1))
         error->all(FLERR,"Illegal fix store/state argument: {}", arg[iarg]);
     }
-    values.push_back(std::move(val));
+    values.push_back(val);
     iarg++;
   }
 

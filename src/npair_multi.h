@@ -13,86 +13,86 @@
 
 #ifdef NPAIR_CLASS
 // clang-format off
-using NPairFullMulti = NPairMulti<0, 1, 0, 0, 0>;
+typedef NPairMulti<0, 1, 0, 0, 0> NPairFullMulti;
 NPairStyle(full/multi,
            NPairFullMulti,
            NP_FULL | NP_MULTI | NP_MOLONLY |
            NP_NEWTON | NP_NEWTOFF | NP_ORTHO | NP_TRI);
 
-using NPairHalfMultiNewtoff = NPairMulti<1, 0, 0, 0, 0>;
+typedef NPairMulti<1, 0, 0, 0, 0> NPairHalfMultiNewtoff;
 NPairStyle(half/multi/newtoff,
            NPairHalfMultiNewtoff,
            NP_HALF | NP_MULTI | NP_MOLONLY | NP_NEWTOFF | NP_ORTHO | NP_TRI);
 
-using NPairHalfMultiNewton = NPairMulti<1, 1, 0, 0, 0>;
+typedef NPairMulti<1, 1, 0, 0, 0> NPairHalfMultiNewton;
 NPairStyle(half/multi/newton,
            NPairHalfMultiNewton,
            NP_HALF | NP_MULTI | NP_MOLONLY | NP_NEWTON | NP_ORTHO);
 
-using NPairHalfMultiNewtonTri = NPairMulti<1, 1, 1, 0, 0>;
+typedef NPairMulti<1, 1, 1, 0, 0> NPairHalfMultiNewtonTri;
 NPairStyle(half/multi/newton/tri,
            NPairHalfMultiNewtonTri,
            NP_HALF | NP_MULTI | NP_MOLONLY | NP_NEWTON | NP_TRI);
 
-using NPairFullSizeMulti = NPairMulti<0, 1, 0, 1, 0>;
+typedef NPairMulti<0, 1, 0, 1, 0> NPairFullSizeMulti;
 NPairStyle(full/size/multi,
            NPairFullSizeMulti,
            NP_FULL | NP_SIZE | NP_MULTI | NP_MOLONLY |
            NP_NEWTON | NP_NEWTOFF | NP_ORTHO | NP_TRI);
 
-using NPairHalfSizeMultiNewtoff = NPairMulti<1, 0, 0, 1, 0>;
+typedef NPairMulti<1, 0, 0, 1, 0> NPairHalfSizeMultiNewtoff;
 NPairStyle(half/size/multi/newtoff,
            NPairHalfSizeMultiNewtoff,
            NP_HALF | NP_SIZE | NP_MULTI | NP_MOLONLY | NP_NEWTOFF | NP_ORTHO | NP_TRI);
 
-using NPairHalfSizeMultiNewton = NPairMulti<1, 1, 0, 1, 0>;
+typedef NPairMulti<1, 1, 0, 1, 0> NPairHalfSizeMultiNewton;
 NPairStyle(half/size/multi/newton,
            NPairHalfSizeMultiNewton,
            NP_HALF | NP_SIZE | NP_MULTI | NP_MOLONLY | NP_NEWTON | NP_ORTHO);
 
-using NPairHalfSizeMultiNewtonTri = NPairMulti<1, 1, 1, 1, 0>;
+typedef NPairMulti<1, 1, 1, 1, 0> NPairHalfSizeMultiNewtonTri;
 NPairStyle(half/size/multi/newton/tri,
            NPairHalfSizeMultiNewtonTri,
            NP_HALF | NP_SIZE | NP_MULTI | NP_MOLONLY | NP_NEWTON | NP_TRI);
 
-using NPairFullMultiAtomonly = NPairMulti<0, 1, 0, 0, 1>;
+typedef NPairMulti<0, 1, 0, 0, 1> NPairFullMultiAtomonly;
 NPairStyle(full/multi/atomonly,
            NPairFullMultiAtomonly,
            NP_FULL | NP_MULTI | NP_ATOMONLY |
            NP_NEWTON | NP_NEWTOFF | NP_ORTHO | NP_TRI);
 
-using NPairHalfMultiAtomonlyNewtoff = NPairMulti<1, 0, 0, 0, 1>;
+typedef NPairMulti<1, 0, 0, 0, 1> NPairHalfMultiAtomonlyNewtoff;
 NPairStyle(half/multi/atomonly/newtoff,
            NPairHalfMultiAtomonlyNewtoff,
            NP_HALF | NP_MULTI | NP_ATOMONLY | NP_NEWTOFF | NP_ORTHO | NP_TRI);
 
-using NPairHalfMultiAtomonlyNewton = NPairMulti<1, 1, 0, 0, 1>;
+typedef NPairMulti<1, 1, 0, 0, 1> NPairHalfMultiAtomonlyNewton;
 NPairStyle(half/multi/atomonly/newton,
            NPairHalfMultiAtomonlyNewton,
            NP_HALF | NP_MULTI | NP_ATOMONLY | NP_NEWTON | NP_ORTHO);
 
-using NPairHalfMultiAtomonlyNewtonTri = NPairMulti<1, 1, 1, 0, 1>;
+typedef NPairMulti<1, 1, 1, 0, 1> NPairHalfMultiAtomonlyNewtonTri;
 NPairStyle(half/multi/atomonly/newton/tri,
            NPairHalfMultiAtomonlyNewtonTri,
            NP_HALF | NP_MULTI | NP_ATOMONLY | NP_NEWTON | NP_TRI);
 
-using NPairFullSizeMultiAtomonly = NPairMulti<0, 1, 0, 1, 1>;
+typedef NPairMulti<0, 1, 0, 1, 1> NPairFullSizeMultiAtomonly;
 NPairStyle(full/size/multi/atomonly,
            NPairFullSizeMultiAtomonly,
            NP_FULL | NP_SIZE | NP_MULTI | NP_ATOMONLY |
            NP_NEWTON | NP_NEWTOFF | NP_ORTHO | NP_TRI);
 
-using NPairHalfSizeMultiAtomonlyNewtoff = NPairMulti<1, 0, 0, 1, 1>;
+typedef NPairMulti<1, 0, 0, 1, 1> NPairHalfSizeMultiAtomonlyNewtoff;
 NPairStyle(half/size/multi/atomonly/newtoff,
            NPairHalfSizeMultiAtomonlyNewtoff,
            NP_HALF | NP_SIZE | NP_MULTI | NP_ATOMONLY | NP_NEWTOFF | NP_ORTHO | NP_TRI);
 
-using NPairHalfSizeMultiAtomonlyNewton = NPairMulti<1, 1, 0, 1, 1>;
+typedef NPairMulti<1, 1, 0, 1, 1> NPairHalfSizeMultiAtomonlyNewton;
 NPairStyle(half/size/multi/atomonly/newton,
            NPairHalfSizeMultiAtomonlyNewton,
            NP_HALF | NP_SIZE | NP_MULTI | NP_ATOMONLY | NP_NEWTON | NP_ORTHO);
 
-using NPairHalfSizeMultiAtomonlyNewtonTri = NPairMulti<1, 1, 1, 1, 1>;
+typedef NPairMulti<1, 1, 1, 1, 1> NPairHalfSizeMultiAtomonlyNewtonTri;
 NPairStyle(half/size/multi/atomonly/newton/tri,
            NPairHalfSizeMultiAtomonlyNewtonTri,
            NP_HALF | NP_SIZE | NP_MULTI | NP_ATOMONLY | NP_NEWTON | NP_TRI);

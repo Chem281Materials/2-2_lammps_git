@@ -27,7 +27,7 @@ namespace LAMMPS_NS {
 class PairLJPirani : public Pair {
  public:
   PairLJPirani(class LAMMPS *);
-  ~PairLJPirani() override;
+  virtual ~PairLJPirani() override;
   void compute(int, int) override;
   void settings(int, char **) override;
   void coeff(int, char **) override;

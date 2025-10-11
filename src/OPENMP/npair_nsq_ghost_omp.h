@@ -13,12 +13,12 @@
 
 #ifdef NPAIR_CLASS
 // clang-format off
-using NPairFullNsqGhostOmp = NPairNsqGhostOmp<0>;
+typedef NPairNsqGhostOmp<0> NPairFullNsqGhostOmp;
 NPairStyle(full/nsq/ghost/omp,
            NPairFullNsqGhostOmp,
            NP_FULL | NP_NSQ | NP_NEWTON | NP_NEWTOFF | NP_GHOST | NP_OMP | NP_ORTHO | NP_TRI);
 
-using NPairHalfNsqNewtoffGhostOmp = NPairNsqGhostOmp<1>;
+typedef NPairNsqGhostOmp<1> NPairHalfNsqNewtoffGhostOmp;
 NPairStyle(half/nsq/newtoff/ghost/omp,
            NPairHalfNsqNewtoffGhostOmp,
            NP_HALF | NP_NSQ | NP_NEWTOFF | NP_GHOST | NP_OMP | NP_ORTHO | NP_TRI);

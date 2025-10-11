@@ -17,10 +17,7 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 
-#include <cfloat>
-#include <string>
-#include <utility>
-#include <vector>
+#include <cstdint>
 
 using namespace LAMMPS_NS;
 using ::testing::Eq;

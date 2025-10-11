@@ -48,7 +48,7 @@ AngleHybrid::~AngleHybrid()
     delete[] keywords;
   }
 
-  AngleHybrid::deallocate();
+  deallocate();
 }
 
 /* ---------------------------------------------------------------------- */

@@ -46,7 +46,7 @@ namespace LAMMPS_NS {
 
 // enum used for KOKKOS host/device flags
 
-enum ExecutionSpace{ Host, HostKK, Device };
+enum ExecutionSpace{ Host, Device };
 
 // global forward declarations
 
@@ -92,12 +92,9 @@ class Pointers {
     atomKK(ptr->atomKK),
     memoryKK(ptr->memoryKK),
     python(ptr->python) {}
-  // clang-format off
-  // cannot use = default here due to broken GCC on RHEL 8
-  virtual ~Pointers() noexcept(false) {}  // NOLINT
-  // clang-format on
+  virtual ~Pointers() noexcept(false) {}
 
-  // remove other default members where possible
+  // remove other default members
 
   Pointers() = delete;
   Pointers(const Pointers &) = default;

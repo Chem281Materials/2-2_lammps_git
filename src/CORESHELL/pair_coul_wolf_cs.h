@@ -17,8 +17,8 @@ PairStyle(coul/wolf/cs,PairCoulWolfCS);
 // clang-format on
 #else
 
-#ifndef LMP_PAIR_COUL_WOLF_CS_H
-#define LMP_PAIR_COUL_WOLF_CS_H
+#ifndef LMP_PAIR_COUL_WOLF_CS_H_
+#define LMP_PAIR_COUL_WOLF_CS_H_
 
 #include "pair_coul_wolf.h"
 
@@ -33,4 +33,4 @@ class PairCoulWolfCS : public PairCoulWolf {
 }    // namespace LAMMPS_NS
 
 #endif
-#endif /* LMP_PAIR_COUL_WOLF_CS_H */
+#endif /* LMP_PAIR_COUL_WOLF_CS_H_ */

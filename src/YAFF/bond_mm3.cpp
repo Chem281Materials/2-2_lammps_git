@@ -18,15 +18,14 @@
 
 #include "bond_mm3.h"
 
+#include <cmath>
 #include "atom.h"
+#include "neighbor.h"
 #include "comm.h"
-#include "error.h"
 #include "force.h"
 #include "memory.h"
-#include "neighbor.h"
+#include "error.h"
 
-#include <cmath>
-#include <cstring>
 
 using namespace LAMMPS_NS;
 

@@ -30,7 +30,7 @@ using namespace FixConst;
 
 enum{NOBIAS,BIAS};
 
-using dbl3_t = struct { double x,y,z; };
+typedef struct { double x,y,z; } dbl3_t;
 
 /* ---------------------------------------------------------------------- */
 

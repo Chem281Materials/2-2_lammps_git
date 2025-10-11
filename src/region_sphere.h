@@ -25,7 +25,6 @@ RegionStyle(sphere,RegSphere);
 namespace LAMMPS_NS {
 class RegSphere : public Region {
   friend class Region2VMD;
-  friend class DumpImage;
 
  public:
   RegSphere(class LAMMPS *, int, char **);

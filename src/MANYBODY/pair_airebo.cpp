@@ -42,12 +42,10 @@
 using namespace LAMMPS_NS;
 using namespace MathSpecial;
 
-namespace {
-constexpr double TOL = 1.0e-9;
-constexpr int PGDELTA = 1;
+static constexpr double TOL = 1.0e-9;
+static constexpr int PGDELTA = 1;
 
-const char *style[3] = {"airebo", "rebo", "airebo/morse"};
-}
+static const char *style[3] = {"airebo", "rebo", "airebo/morse"};
 
 /* ---------------------------------------------------------------------- */
 

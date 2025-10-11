@@ -105,7 +105,7 @@ class Modify : protected Pointers {
 
   Fix *add_fix(int, char **, int trysuffix = 1);
   Fix *add_fix(const std::string &, int trysuffix = 1);
-  Fix *replace_fix(const std::string &, int, char **, int trysuffix = 1);
+  Fix *replace_fix(const char *, int, char **, int trysuffix = 1);
   Fix *replace_fix(const std::string &, const std::string &, int trysuffix = 1);
   void modify_fix(int, char **);
   void delete_fix(const std::string &);
@@ -210,12 +210,12 @@ class Modify : protected Pointers {
   void list_init_compute();
 
  public:
-  using ComputeCreator = Compute *(*) (LAMMPS *, int, char **);
-  using ComputeCreatorMap = std::map<std::string, ComputeCreator>;
+  typedef Compute *(*ComputeCreator)(LAMMPS *, int, char **);
+  typedef std::map<std::string, ComputeCreator> ComputeCreatorMap;
   ComputeCreatorMap *compute_map;
 
-  using FixCreator = Fix *(*) (LAMMPS *, int, char **);
-  using FixCreatorMap = std::map<std::string, FixCreator>;
+  typedef Fix *(*FixCreator)(LAMMPS *, int, char **);
+  typedef std::map<std::string, FixCreator> FixCreatorMap;
   FixCreatorMap *fix_map;
 
  protected:

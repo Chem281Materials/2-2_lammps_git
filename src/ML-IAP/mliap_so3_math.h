@@ -22,12 +22,12 @@ void LUPSolve(int n, double *A, double *B, int *P);
 
 using namespace MathEigen;
 
-using Jacobi_v2 = Jacobi<double, double *, double **, double const *const *>;
+typedef Jacobi<double, double *, double **, double const *const *> Jacobi_v2;
 inline int SO3Math::jacobin(int n, double const *const *mat, double *eval, double **evec)
 {
-  auto *midx = new int[n];
-  auto **M = new double *[n];
-  auto **mat_cpy = new double *[n];
+  int *midx = new int[n];
+  double **M = new double *[n];
+  double **mat_cpy = new double *[n];
 
   for (int i = 0; i < n; i++) {
     mat_cpy[i] = new double[n];
@@ -55,9 +55,12 @@ inline int SO3Math::invert_matrix(int n, double *A, double *Ainv)
   int i, j;
   double dtol = 1.e-30;
 
-  auto *P = new int[n];
-  auto *b = new double[n];
-  auto *Atemp = new double[n * n];
+  int *P;
+  double *b, *Atemp;
+
+  P = new int[n];
+  b = new double[n];
+  Atemp = new double[n * n];
 
   for (i = 0; i < n * n; i++) Atemp[i] = A[i];
 
@@ -85,11 +88,12 @@ inline int SO3Math::invert_matrix(int n, double *A, double *Ainv)
 
 inline int SO3Math::LUPdecompose(int n, double dtol, double *A, int *P)
 {
-  int i, j, k;
+  int i, j, k, maxi;
   double maxA, Atemp;
+  double *normi;
 
-  int maxi = 0;
-  auto *normi = new double[n];
+  maxi = 0;
+  normi = new double[n];
 
   for (i = 0; i < n; i++) {
     maxA = 0.0;
@@ -166,4 +170,4 @@ inline void SO3Math::LUPSolve(int n, double *A, double *B, int *P)
   }
 }
 
-#endif /* LMP_MLIAP_SO3_MATH_H */
+#endif /* LMP_MLIAP_SO3_MATH_H_ */

@@ -51,8 +51,7 @@ namespace Granular_MDR_NS {
     PENALTY,           // contact penalty
     DELTA_MAX,
     DELTAP_0,
-    DELTAP_1,
-    DAMP_SCALE
+    DELTAP_1
   };
 
 }    // namespace Granular_MDR_NS
@@ -98,7 +97,8 @@ class FixGranularMDR : public Fix {
   int index_sigmayy;            // yy-component of the stress tensor, not necessary forforce calculation
   int index_sigmazz;            // zz-component of the stress tensor, not necessary forforce calculation
   int index_history_setup_flag; // flag to check if history variables have beeninitialized
-  int index_dRavg;              // average radius update increment
+  int index_contacts;           // total contacts on particle
+  int index_adhesive_length;    // total length of adhesive contact on a particle
 };
 
 }    // namespace LAMMPS_NS

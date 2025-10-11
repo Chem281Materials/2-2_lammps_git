@@ -42,9 +42,9 @@ using namespace FixConst;
 using namespace MathConst;
 using namespace RigidConst;
 
-using dbl3_t = struct {
+typedef struct {
   double x, y, z;
-};
+} dbl3_t;
 
 /* ---------------------------------------------------------------------- */
 

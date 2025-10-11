@@ -26,7 +26,6 @@ namespace LAMMPS_NS {
 
 class RegEllipsoid : public Region {
   friend class Region2VMD;
-  friend class DumpImage;
 
  public:
   RegEllipsoid(class LAMMPS *, int, char **);

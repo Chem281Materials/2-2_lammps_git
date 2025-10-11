@@ -13,56 +13,56 @@
 
 #ifdef NPAIR_CLASS
 // clang-format off
-using NPairKokkosSkipDevice = NPairSkipKokkos<LMPDeviceType,0>;
+typedef NPairSkipKokkos<LMPDeviceType,0> NPairKokkosSkipDevice;
 NPairStyle(skip/kk/device,
            NPairKokkosSkipDevice,
            NP_SKIP | NP_HALF | NP_FULL |
            NP_NSQ | NP_BIN | NP_MULTI |
            NP_NEWTON | NP_NEWTOFF | NP_ORTHO | NP_TRI | NP_KOKKOS_DEVICE);
 
-using NPairKokkosSkipGhostDevice = NPairSkipKokkos<LMPDeviceType,0>;
+typedef NPairSkipKokkos<LMPDeviceType,0> NPairKokkosSkipGhostDevice;
 NPairStyle(skip/ghost/kk/device,
            NPairKokkosSkipGhostDevice,
            NP_SKIP | NP_HALF | NP_FULL |
            NP_NSQ | NP_BIN | NP_MULTI |
            NP_NEWTON | NP_NEWTOFF | NP_ORTHO | NP_TRI | NP_GHOST | NP_KOKKOS_DEVICE);
 
-using NPairKokkosSkipHost = NPairSkipKokkos<LMPHostType,0>;
+typedef NPairSkipKokkos<LMPHostType,0> NPairKokkosSkipHost;
 NPairStyle(skip/kk/host,
            NPairKokkosSkipHost,
            NP_SKIP | NP_HALF | NP_FULL |
            NP_NSQ | NP_BIN | NP_MULTI |
            NP_NEWTON | NP_NEWTOFF | NP_ORTHO | NP_TRI | NP_KOKKOS_HOST);
 
-using NPairKokkosSkipGhostHost = NPairSkipKokkos<LMPHostType,0>;
+typedef NPairSkipKokkos<LMPHostType,0> NPairKokkosSkipGhostHost;
 NPairStyle(skip/ghost/kk/host,
            NPairKokkosSkipGhostHost,
            NP_SKIP | NP_HALF | NP_FULL |
            NP_NSQ | NP_BIN | NP_MULTI |
            NP_NEWTON | NP_NEWTOFF | NP_ORTHO | NP_TRI | NP_GHOST | NP_KOKKOS_HOST);
 
-using NPairKokkosSkipTrimDevice = NPairSkipKokkos<LMPDeviceType,1>;
+typedef NPairSkipKokkos<LMPDeviceType,1> NPairKokkosSkipTrimDevice;
 NPairStyle(skip/trim/kk/device,
            NPairKokkosSkipTrimDevice,
            NP_SKIP | NP_HALF | NP_FULL |
            NP_NSQ | NP_BIN | NP_MULTI |
            NP_NEWTON | NP_NEWTOFF | NP_ORTHO | NP_TRI | NP_TRIM |NP_KOKKOS_DEVICE);
 
-using NPairKokkosSkipTrimGhostDevice = NPairSkipKokkos<LMPDeviceType,1>;
+typedef NPairSkipKokkos<LMPDeviceType,1> NPairKokkosSkipTrimGhostDevice;
 NPairStyle(skip/trim/ghost/kk/device,
            NPairKokkosSkipTrimGhostDevice,
            NP_SKIP | NP_HALF | NP_FULL |
            NP_NSQ | NP_BIN | NP_MULTI |
            NP_NEWTON | NP_NEWTOFF | NP_ORTHO | NP_TRI | NP_TRIM | NP_GHOST | NP_KOKKOS_DEVICE);
 
-using NPairKokkosSkipTrimHost = NPairSkipKokkos<LMPHostType,1>;
+typedef NPairSkipKokkos<LMPHostType,1> NPairKokkosSkipTrimHost;
 NPairStyle(skip/trim/kk/host,
            NPairKokkosSkipTrimHost,
            NP_SKIP | NP_HALF | NP_FULL |
            NP_NSQ | NP_BIN | NP_MULTI |
            NP_NEWTON | NP_NEWTOFF | NP_ORTHO | NP_TRI | NP_TRIM | NP_KOKKOS_HOST);
 
-using NPairKokkosSkipTrimGhostHost = NPairSkipKokkos<LMPHostType,1>;
+typedef NPairSkipKokkos<LMPHostType,1> NPairKokkosSkipTrimGhostHost;
 NPairStyle(skip/trim/ghost/kk/host,
            NPairKokkosSkipTrimGhostHost,
            NP_SKIP | NP_HALF | NP_FULL |
@@ -88,8 +88,8 @@ template<class DeviceType, int TRIM>
 class NPairSkipKokkos : public NPair {
  public:
   typedef DeviceType device_type;
-  typedef ArrayTypes<DeviceType> AT;
   typedef int value_type;
+  typedef ArrayTypes<DeviceType> AT;
 
   NPairSkipKokkos(class LAMMPS *);
   void build(class NeighList *) override;
@@ -103,7 +103,7 @@ class NPairSkipKokkos : public NPair {
  private:
   int nlocal,num_skip,cutsq_custom;
 
-  typename AT::t_kkfloat_1d_3_lr_randomread x;
+  typename AT::t_x_array_randomread x;
   typename AT::t_int_1d_randomread type;
 
   typename AT::t_int_scalar d_inum;

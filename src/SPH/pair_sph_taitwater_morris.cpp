@@ -15,6 +15,7 @@
 #include "pair_sph_taitwater_morris.h"
 
 #include "atom.h"
+#include "comm.h"
 #include "domain.h"
 #include "error.h"
 #include "force.h"

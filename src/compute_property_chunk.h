@@ -42,7 +42,7 @@ class ComputePropertyChunk : public ComputeChunk {
 
   void allocate() override;
 
-  using FnPtrPack = void (ComputePropertyChunk::*)(int);
+  typedef void (ComputePropertyChunk::*FnPtrPack)(int);
   FnPtrPack *pack_choice;    // ptrs to pack functions
 
   void pack_count(int);

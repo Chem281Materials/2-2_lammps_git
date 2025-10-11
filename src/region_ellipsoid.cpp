@@ -105,7 +105,7 @@ RegEllipsoid::RegEllipsoid(LAMMPS *lmp, int narg, char **arg) :
 
   if (varshape) {
     variable_check();
-    RegEllipsoid::shape_update();
+    shape_update();
   }
 
   // error check

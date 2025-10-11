@@ -19,7 +19,6 @@
 #include "fmt/format.h"
 #include "utils.h"
 
-#include <cmath>
 #include <utility>
 
 using namespace LAMMPS_NS;
@@ -64,7 +63,7 @@ Tokenizer::Tokenizer(const Tokenizer &rhs) :
   reset();
 }
 
-Tokenizer::Tokenizer(Tokenizer &&rhs) noexcept :
+Tokenizer::Tokenizer(Tokenizer &&rhs) :
     text(std::move(rhs.text)), separators(std::move(rhs.separators)), ntokens(rhs.ntokens)
 {
   reset();
@@ -77,14 +76,14 @@ Tokenizer &Tokenizer::operator=(const Tokenizer &other)
   return *this;
 }
 
-Tokenizer &Tokenizer::operator=(Tokenizer &&other) noexcept
+Tokenizer &Tokenizer::operator=(Tokenizer &&other)
 {
   Tokenizer tmp(std::move(other));
   swap(tmp);
   return *this;
 }
 
-void Tokenizer::swap(Tokenizer &other) noexcept
+void Tokenizer::swap(Tokenizer &other)
 {
   std::swap(text, other.text);
   std::swap(separators, other.separators);
@@ -220,7 +219,7 @@ ValueTokenizer::ValueTokenizer(const std::string &str, const std::string &separa
 {
 }
 
-ValueTokenizer::ValueTokenizer(ValueTokenizer &&rhs) noexcept : tokens(std::move(rhs.tokens)) {}
+ValueTokenizer::ValueTokenizer(ValueTokenizer &&rhs) : tokens(std::move(rhs.tokens)) {}
 
 ValueTokenizer &ValueTokenizer::operator=(const ValueTokenizer &other)
 {
@@ -229,14 +228,14 @@ ValueTokenizer &ValueTokenizer::operator=(const ValueTokenizer &other)
   return *this;
 }
 
-ValueTokenizer &ValueTokenizer::operator=(ValueTokenizer &&other) noexcept
+ValueTokenizer &ValueTokenizer::operator=(ValueTokenizer &&other)
 {
   ValueTokenizer tmp(std::move(other));
   swap(tmp);
   return *this;
 }
 
-void ValueTokenizer::swap(ValueTokenizer &other) noexcept
+void ValueTokenizer::swap(ValueTokenizer &other)
 {
   std::swap(tokens, other.tokens);
 }
@@ -366,11 +365,6 @@ double ValueTokenizer::next_double()
     return val;
     // rethrow exceptions from std::stod()
   } catch (std::out_of_range const &) {
-    // could be a denormal number. try again with std::strtod().
-    char *end;
-    auto val = std::strtod(current.c_str(), &end);
-    // return value of denormal
-    if ((val > -HUGE_VAL) && (val < HUGE_VAL)) return val;
     throw InvalidFloatException(current);
   } catch (std::invalid_argument const &) {
     throw InvalidFloatException(current);

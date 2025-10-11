@@ -25,10 +25,6 @@ template <class T>
 constexpr KOKKOS_INLINE_FUNCTION const T& clamp(const T& value, const T& lo,
                                                 const T& hi) {
   KOKKOS_EXPECTS(!(hi < lo));
-  // Capturing the result of std::clamp by reference produces a dangling
-  // reference if one of the parameters is a temporary and that parameter is
-  // returned.
-  // NOLINTNEXTLINE(bugprone-return-const-ref-from-parameter)
   return (value < lo) ? lo : (hi < value) ? hi : value;
 }
 
@@ -37,10 +33,6 @@ constexpr KOKKOS_INLINE_FUNCTION const T& clamp(const T& value, const T& lo,
                                                 const T& hi,
                                                 ComparatorType comp) {
   KOKKOS_EXPECTS(!comp(hi, lo));
-  // Capturing the result of std::clamp by reference produces a dangling
-  // reference if one of the parameters is a temporary and that parameter is
-  // returned.
-  // NOLINTNEXTLINE(bugprone-return-const-ref-from-parameter)
   return comp(value, lo) ? lo : comp(hi, value) ? hi : value;
 }
 

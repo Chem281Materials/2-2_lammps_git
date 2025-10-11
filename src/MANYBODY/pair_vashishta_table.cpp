@@ -198,15 +198,15 @@ void PairVashishtaTable::twobody_table(const Param &param, double rsq,
   // use analytic form if rsq is inside inner cutoff
 
   if (rsq < tabinnersq) {
-    const auto *pparam = const_cast<Param *> (&param);
-    PairVashishta::twobody(pparam, rsq, fforce, eflag, eng);
+    auto pparam = const_cast<Param *> (&param);
+    PairVashishta::twobody(pparam,rsq,fforce,eflag,eng);
     return;
   }
 
   // double -> int will only keep the 0.xxxx part
 
-  const int tableIndex = static_cast<int>((rsq - tabinnersq) * oneOverDeltaR2);
-  const double fraction = (rsq - tabinnersq) * oneOverDeltaR2 - (double) tableIndex;
+  const int tableIndex = (rsq - tabinnersq)*oneOverDeltaR2;
+  const double fraction = (rsq - tabinnersq)*oneOverDeltaR2 - tableIndex;
 
   // force/energy are linearly interpolated between two adjacent values
 

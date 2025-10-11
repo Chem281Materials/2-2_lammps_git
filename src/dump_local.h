@@ -66,14 +66,14 @@ class DumpLocal : public Dump {
   int add_compute(const char *);
   int add_fix(const char *);
 
-  using FnPtrWrite = void (DumpLocal::*)(int, double *);
+  typedef void (DumpLocal::*FnPtrWrite)(int, double *);
   FnPtrWrite write_choice;    // ptr to write data functions
   void write_string(int, double *);
   void write_lines(int, double *);
 
   // customize by adding a method prototype
 
-  using FnPtrPack = void (DumpLocal::*)(int);
+  typedef void (DumpLocal::*FnPtrPack)(int);
   FnPtrPack *pack_choice;    // ptrs to pack functions
 
   void pack_index(int);

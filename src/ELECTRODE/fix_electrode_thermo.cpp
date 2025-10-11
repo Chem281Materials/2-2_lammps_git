@@ -76,7 +76,7 @@ void FixElectrodeThermo::compute_macro_matrices()
 void FixElectrodeThermo::pre_update()
 {
   // total electrode charges after last step, required for update psi
-  const int nlocal = atom->nlocal;
+  int const nlocal = atom->nlocal;
   int *mask = atom->mask;
   double *q = atom->q;
   for (int g = 0; g < NUM_GROUPS; g++) {

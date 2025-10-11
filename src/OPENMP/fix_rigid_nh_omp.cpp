@@ -46,7 +46,7 @@ using namespace FixConst;
 using namespace MathConst;
 using namespace RigidConst;
 
-using dbl3_t = struct { double x,y,z; };
+typedef struct { double x,y,z; } dbl3_t;
 
 /* ----------------------------------------------------------------------
    perform preforce velocity Verlet integration

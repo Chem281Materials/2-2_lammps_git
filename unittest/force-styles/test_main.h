@@ -14,12 +14,9 @@
 #ifndef TEST_MAIN_H
 #define TEST_MAIN_H
 
-#include "pointers.h"
-
-#include "gtest/gtest.h"
+#include "atom.h"
+#include "lammps.h"
 #include "test_config.h"
-
-#include <cmath>
 #include <string>
 #include <vector>
 

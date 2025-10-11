@@ -13,12 +13,12 @@
 
 #ifdef NSTENCIL_CLASS
 // clang-format off
-using NStencilFullGhostBin2d = NStencilGhostBin<0>;
+typedef NStencilGhostBin<0> NStencilFullGhostBin2d;
 NStencilStyle(full/ghost/bin/2d,
               NStencilFullGhostBin2d,
               NS_FULL | NS_GHOST | NS_BIN | NS_2D | NS_ORTHO | NS_TRI);
 
-using NStencilFullGhostBin3d = NStencilGhostBin<1>;
+typedef NStencilGhostBin<1> NStencilFullGhostBin3d;
 NStencilStyle(full/ghost/bin/3d,
               NStencilFullGhostBin3d,
               NS_FULL | NS_GHOST | NS_BIN | NS_3D | NS_ORTHO | NS_TRI);

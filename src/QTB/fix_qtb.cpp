@@ -109,7 +109,7 @@ FixQTB::FixQTB(LAMMPS *lmp, int narg, char **arg) :
   gfactor3 = new double[atom->ntypes+1];
 
   // allocate random-arrays and fran
-  FixQTB::grow_arrays(atom->nmax);
+  grow_arrays(atom->nmax);
   atom->add_callback(Atom::GROW);
 
   // allocate omega_H and time_H

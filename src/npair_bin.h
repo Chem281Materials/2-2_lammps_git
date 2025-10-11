@@ -13,86 +13,86 @@
 
 #ifdef NPAIR_CLASS
 // clang-format off
-using NPairFullBin = NPairBin<0, 1, 0, 0, 0>;
+typedef NPairBin<0, 1, 0, 0, 0> NPairFullBin;
 NPairStyle(full/bin,
            NPairFullBin,
            NP_FULL | NP_BIN | NP_MOLONLY |
            NP_NEWTON | NP_NEWTOFF | NP_ORTHO | NP_TRI);
 
-using NPairHalfBinNewtoff = NPairBin<1, 0, 0, 0, 0>;
+typedef NPairBin<1, 0, 0, 0, 0> NPairHalfBinNewtoff;
 NPairStyle(half/bin/newtoff,
            NPairHalfBinNewtoff,
            NP_HALF | NP_BIN | NP_MOLONLY | NP_NEWTOFF | NP_ORTHO | NP_TRI);
 
-using NPairHalfBinNewton = NPairBin<1, 1, 0, 0, 0>;
+typedef NPairBin<1, 1, 0, 0, 0> NPairHalfBinNewton;
 NPairStyle(half/bin/newton,
            NPairHalfBinNewton,
            NP_HALF | NP_BIN | NP_MOLONLY | NP_NEWTON | NP_ORTHO);
 
-using NPairHalfBinNewtonTri = NPairBin<1, 1, 1, 0, 0>;
+typedef NPairBin<1, 1, 1, 0, 0> NPairHalfBinNewtonTri;
 NPairStyle(half/bin/newton/tri,
            NPairHalfBinNewtonTri,
            NP_HALF | NP_BIN | NP_MOLONLY | NP_NEWTON | NP_TRI);
 
-using NPairFullSizeBin = NPairBin<0, 1, 0, 1, 0>;
+typedef NPairBin<0, 1, 0, 1, 0> NPairFullSizeBin;
 NPairStyle(full/size/bin,
            NPairFullSizeBin,
            NP_FULL | NP_SIZE | NP_BIN | NP_MOLONLY |
            NP_NEWTON | NP_NEWTOFF | NP_ORTHO | NP_TRI);
 
-using NPairHalfSizeBinNewtoff = NPairBin<1, 0, 0, 1, 0>;
+typedef NPairBin<1, 0, 0, 1, 0> NPairHalfSizeBinNewtoff;
 NPairStyle(half/size/bin/newtoff,
            NPairHalfSizeBinNewtoff,
            NP_HALF | NP_SIZE | NP_BIN | NP_MOLONLY | NP_NEWTOFF | NP_ORTHO | NP_TRI);
 
-using NPairHalfSizeBinNewton = NPairBin<1, 1, 0, 1, 0>;
+typedef NPairBin<1, 1, 0, 1, 0> NPairHalfSizeBinNewton;
 NPairStyle(half/size/bin/newton,
            NPairHalfSizeBinNewton,
            NP_HALF | NP_SIZE | NP_BIN | NP_MOLONLY | NP_NEWTON | NP_ORTHO);
 
-using NPairHalfSizeBinNewtonTri = NPairBin<1, 1, 1, 1, 0>;
+typedef NPairBin<1, 1, 1, 1, 0> NPairHalfSizeBinNewtonTri;
 NPairStyle(half/size/bin/newton/tri,
            NPairHalfSizeBinNewtonTri,
            NP_HALF | NP_SIZE | NP_BIN | NP_MOLONLY | NP_NEWTON | NP_TRI);
 
-using NPairFullBinAtomonly = NPairBin<0, 1, 0, 0, 1>;
+typedef NPairBin<0, 1, 0, 0, 1> NPairFullBinAtomonly;
 NPairStyle(full/bin/atomonly,
            NPairFullBinAtomonly,
            NP_FULL | NP_BIN | NP_ATOMONLY |
            NP_NEWTON | NP_NEWTOFF | NP_ORTHO | NP_TRI);
 
-using NPairHalfBinAtomonlyNewtoff = NPairBin<1, 0, 0, 0, 1>;
+typedef NPairBin<1, 0, 0, 0, 1> NPairHalfBinAtomonlyNewtoff;
 NPairStyle(half/bin/atomonly/newtoff,
            NPairHalfBinAtomonlyNewtoff,
            NP_HALF | NP_BIN | NP_ATOMONLY | NP_NEWTOFF | NP_ORTHO | NP_TRI);
 
-using NPairHalfBinAtomonlyNewton = NPairBin<1, 1, 0, 0, 1>;
+typedef NPairBin<1, 1, 0, 0, 1> NPairHalfBinAtomonlyNewton;
 NPairStyle(half/bin/atomonly/newton,
            NPairHalfBinAtomonlyNewton,
            NP_HALF | NP_BIN | NP_ATOMONLY | NP_NEWTON | NP_ORTHO);
 
-using NPairHalfBinAtomonlyNewtonTri = NPairBin<1, 1, 1, 0, 1>;
+typedef NPairBin<1, 1, 1, 0, 1> NPairHalfBinAtomonlyNewtonTri;
 NPairStyle(half/bin/atomonly/newton/tri,
            NPairHalfBinAtomonlyNewtonTri,
            NP_HALF | NP_BIN | NP_ATOMONLY | NP_NEWTON | NP_TRI);
 
-using NPairFullSizeBinAtomonly = NPairBin<0, 1, 0, 1, 1>;
+typedef NPairBin<0, 1, 0, 1, 1> NPairFullSizeBinAtomonly;
 NPairStyle(full/size/bin/atomonly,
            NPairFullSizeBinAtomonly,
            NP_FULL | NP_SIZE | NP_BIN | NP_ATOMONLY |
            NP_NEWTON | NP_NEWTOFF | NP_ORTHO | NP_TRI);
 
-using NPairHalfSizeBinAtomonlyNewtoff = NPairBin<1, 0, 0, 1, 1>;
+typedef NPairBin<1, 0, 0, 1, 1> NPairHalfSizeBinAtomonlyNewtoff;
 NPairStyle(half/size/bin/atomonly/newtoff,
            NPairHalfSizeBinAtomonlyNewtoff,
            NP_HALF | NP_SIZE | NP_BIN | NP_ATOMONLY | NP_NEWTOFF | NP_ORTHO | NP_TRI);
 
-using NPairHalfSizeBinAtomonlyNewton = NPairBin<1, 1, 0, 1, 1>;
+typedef NPairBin<1, 1, 0, 1, 1> NPairHalfSizeBinAtomonlyNewton;
 NPairStyle(half/size/bin/atomonly/newton,
            NPairHalfSizeBinAtomonlyNewton,
            NP_HALF | NP_SIZE | NP_BIN | NP_ATOMONLY | NP_NEWTON | NP_ORTHO);
 
-using NPairHalfSizeBinAtomonlyNewtonTri = NPairBin<1, 1, 1, 1, 1>;
+typedef NPairBin<1, 1, 1, 1, 1> NPairHalfSizeBinAtomonlyNewtonTri;
 NPairStyle(half/size/bin/atomonly/newton/tri,
            NPairHalfSizeBinAtomonlyNewtonTri,
            NP_HALF | NP_SIZE | NP_BIN | NP_ATOMONLY | NP_NEWTON | NP_TRI);

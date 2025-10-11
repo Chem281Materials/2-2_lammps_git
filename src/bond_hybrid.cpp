@@ -52,7 +52,7 @@ BondHybrid::~BondHybrid()
 
   delete[] svector;
 
-  BondHybrid::deallocate();
+  deallocate();
 }
 
 /* ---------------------------------------------------------------------- */

@@ -24,13 +24,12 @@ Syntax
 * color = atom attribute that determines color of each atom
 * diameter = atom attribute that determines size of each atom
 * zero or more keyword/value pairs may be appended
-* keyword = *atom* or *adiam* or *autobond* or *bond* or *grid* or *line* or *tri* or *body* or *fix* or *size* or *view* or *center* or *up* or *zoom* or *box* or *axes* or *region* or *subbox* or *shiny* or *fsaa* or *ssao*
+* keyword = *atom* or *adiam* or *bond* or *grid* or *line* or *tri* or *body* or *fix* or *size* or *view* or *center* or *up* or *zoom* or *box* or *axes* or *subbox* or *shiny* or *fsaa* or *ssao*
 
   .. parsed-literal::
 
        *atom* = *yes* or *no* = do or do not draw atoms
        *adiam* size = numeric value for atom diameter (distance units)
-       *autobond* values = cutoff width = bond cutoff and width of bonds
        *bond* values = color width = color and width of bonds
          color = *atom* or *type* or *none*
          width = number or *atom* or *type* or *none*
@@ -81,14 +80,6 @@ Syntax
          axes = *yes* or *no* = do or do not draw xyz axes lines next to simulation box
          length = length of axes lines as fraction of respective box lengths
          diam = diameter of axes lines as fraction of shortest box length
-       *region* values = region-ID color drawstyle [npoints (optional) diameter (optional)]
-         region-ID = ID of the region to render
-         color = color name for region graphics
-         drawstyle = *filled* or *frame* or *points*
-           *filled* = render region as a filled object, with optional open faces
-           *frame* = render region as a wireframe (like box or subbox)
-         npoints  = number of attempted points (only for drawstyle *points*)
-         diameter = diameter of wireframe or points (only for drawstyles *frame* and *points*)
        *subbox* values = lines diam = draw outline of processor subdomains
          lines = *yes* or *no* = do or do not draw subdomain lines
          diam = diameter of subdomain lines as fraction of shortest box length
@@ -254,15 +245,15 @@ details.
 
 ----------
 
-Dumps are performed on timesteps that are a multiple of :math:`N`
-(including timestep 0) and on the last timestep of a minimization if the
+Dumps are performed on timesteps that are a multiple of :math:`N` (including
+timestep 0) and on the last timestep of a minimization if the
 minimization converges.  Note that this means a dump will not be
-performed on the initial timestep after the dump command is invoked, if
-the current timestep is not a multiple of :math:`N`.  This behavior can
-be changed via the :doc:`dump_modify first <dump_modify>` command, which
-can be useful if the dump command is invoked after a minimization ended
-on an arbitrary timestep. :math:`N` can be changed between runs by using
-the :doc:`dump_modify every <dump_modify>` command.
+performed on the initial timestep after the dump command is invoked,
+if the current timestep is not a multiple of :math:`N`.  This behavior can be
+changed via the :doc:`dump_modify first <dump_modify>` command, which
+can be useful if the dump command is invoked after a minimization
+ended on an arbitrary timestep. :math:`N` can be changed between runs by
+using the :doc:`dump_modify every <dump_modify>` command.
 
 Dump *image* filenames must contain a wildcard character "\*" so that
 one image file per snapshot is written.  The "\*" character is replaced
@@ -280,13 +271,13 @@ movie will be written by the movie encoder.
 ----------
 
 The *color* and *diameter* settings determine the color and size of
-atoms rendered in the image.  They can be any atom attribute defined for
-the :doc:`dump custom <dump>` command, including *type* and *element*\ .
-This includes per-atom quantities calculated by a :doc:`compute
-<compute>`, :doc:`fix <fix>`, or :doc:`variable <variable>`, which are
-prefixed by "c\_", "f\_", or "v\_", respectively.  Note that the
-*diameter* setting can be overridden with a numeric value applied to all
-atoms by the optional *adiam* keyword.
+atoms rendered in the image.  They can be any atom attribute defined
+for the :doc:`dump custom <dump>` command, including *type* and
+*element*\ .  This includes per-atom quantities calculated by a
+:doc:`compute <compute>`, :doc:`fix <fix>`, or :doc:`variable <variable>`,
+which are prefixed by "c\_", "f\_", or "v\_", respectively.  Note that the
+*diameter* setting can be overridden with a numeric value applied to
+all atoms by the optional *adiam* keyword.
 
 If *type* is specified for the *color* setting, then the color of each
 atom is determined by its atom type.  By default the mapping of types
@@ -340,11 +331,12 @@ diameter, which can be used as the *diameter* setting.
 
 ----------
 
-The various keywords listed above control how the image is rendered.  As
-listed below, all of the keywords have defaults, most of which you will
-likely not need to change.  As described below, the dump modify command
-also has options specific to the dump image style, particularly for
-assigning colors to atoms, bonds, and other image features.
+The various keywords listed above control how the image is rendered.
+As listed below, all of the keywords have defaults, most of which you
+will likely not need to change.  As described below, the dump modify
+command also has options specific to the dump image style,
+particularly for assigning colors to atoms, bonds, and other image
+features.
 
 ----------
 
@@ -358,24 +350,6 @@ The *adiam* keyword allows you to override the *diameter* setting to
 set a single numeric *size*\ .  All atoms will be drawn with that
 diameter, e.g. 1.5, which is in whatever distance :doc:`units <units>`
 the input script defines, e.g. Angstroms.
-
-----------
-
-.. versionadded:: 10Sep2025
-
-The *autobond* keyword enables drawing bonds for systems where bonds are
-implicit, e.g. for potentials like :doc:`AIREBO <pair_airebo>` or
-:doc:`ReaxFF <pair_reaxff>`.  The first argument is the bond cutoff,
-i.e. bonds are drawn for pairs of atoms that are closer than this
-cutoff; the second argument is the bond diameter.  The implicit bonds
-are found by searching the pair-wise neighbor list for pairs of atoms
-that are closer than the bond cutoff.  The color of the bond is derived
-from the color of the atoms forming the implicit bond.  For :doc:`unit
-styles metal and real <units>` an additional condition is applied: if
-the mass of both atoms of a pair within the bond cutoff is lower than 3
-atomic mass units, a bond is **not** drawn; this prohibits displaying
-unwanted hydrogen-hydrogen bonds for alkyl or alcohol groups or for
-water with typical cutoffs suitable for displaying covalent bonds.
 
 ----------
 
@@ -525,25 +499,6 @@ the mapping of types to colors is as follows:
 
 and repeats itself for types > 6.  There is not yet an option to
 change this via the dump_modify command.
-
-----------
-
-.. versionadded:: 10Sep2025
-
-The *region* keyword can be used to create a graphical representation
-of a :doc:`region <region>`.  This can be helpful in debugging the
-location and extent of regions, especially when those have parameters
-controlled by variables.  Three styles of representing a region are
-available: *filled*, *frame*, and *points*. With style *filled* the
-surface of the region is drawn.  For region styles that support open
-faces, surfaces are not drawn for such open faces. Draw style *frame*
-represents the region with a mesh of "wires" the diameter of which can
-be set. Unlike with *filled*, you can look inside the region with this
-draw style. The third draw style *points* generates a random point
-cloud inside the simulation box and draws only those points that are
-within the region.  Draw styles *filled* and *frame* support only
-"primitive" region style (no unions or intersections), but the *points*
-draw style supports all region styles.
 
 ----------
 
@@ -755,7 +710,7 @@ Play the movie:
      mplayer foo.mpg
      ffplay bar.avi
 
-* c) Use the `Pizza.py <https://lammps.github.io/pizza/>`_
+* c) Use the `Pizza.py <https://lammps.github.io/pizza>`_
   `animate tool <https://lammps.github.io/pizza/doc/animate.html>`_,
   which works directly on a series of image files.
 
@@ -828,109 +783,134 @@ x-component of velocity if the atom-attribute "vx" was specified.
 The basic idea of a color map is that the atom-attribute will be
 within a range of values, and that range is associated with a series
 of colors (e.g. red, blue, green).  An atom's specific value (vx =
--3.2) can then mapped to the series of colors (e.g. halfway between
-red and blue), and a specific color is determined via an interpolation
-procedure.
+-3.2) can then be mapped to a specific color.  The details of the
+mapping procedure depend on the *style* of the color map, as explained
+below.
 
-There are many possible options for the color map, enabled by the
-*amap* keyword.  Here are the details.
+There are many possible options for defining a color map, enabled by
+the *amap* keyword.  Here are the details.
 
 The *lo* and *hi* settings determine the range of values allowed for
 the atom attribute.  If numeric values are used for *lo* and/or *hi*,
-then values that are lower/higher than that value are set to the
-value.  I.e. the range is static.  If *lo* is specified as *min* or
-*hi* as *max* then the range is dynamic, and the lower and/or
-upper bound will be calculated each time an image is drawn, based
-on the set of atoms being visualized.
+then individual atom values which are lower/higher than lo/hi are set
+to lo/hi for purposes of determining the atom's color.  I.e. the range
+is static.  If *lo* is specified as *min* or *hi* as *max* then the
+range is dynamic.  The lower and/or upper bound will be calculated
+each time an image is drawn, based on the current atom values of all
+the atoms being visualized.
 
 The *style* setting is two letters, such as "ca".  The first letter is
 either "c" for continuous, "d" for discrete, or "s" for sequential.
 The second letter is either "a" for absolute, or "f" for fractional.
 
-A continuous color map is one in which the color changes continuously
-from value to value within the range.  A discrete color map is one in
-which discrete colors are assigned to sub-ranges of values within the
-range.  A sequential color map is one in which discrete colors are
-assigned to a sequence of sub-ranges of values covering the entire
-range.
+A *continuous* color map is one in which the color of an atom changes
+continuously as its attribute value increases within the range.
+Colors are assigned to specific values within the range; an atom with
+an attribue value between two adjacent specific values is assigned a
+color interpolated between the two adjacent colors.
 
-An absolute color map is one in which the values to which colors are
-assigned are specified explicitly as values within the range.  A
-fractional color map is one in which the values to which colors are
-assigned are specified as a fractional portion of the range.  For
-example if the range is from -10.0 to 10.0, and the color red is to be
-assigned to atoms with a value of 5.0, then for an absolute color map
-the number 5.0 would be used.  But for a fractional map, the number
-0.75 would be used since 5.0 is 3/4 of the way from -10.0 to 10.0.
+A *discrete* color map is one in which discrete colors are assigned to
+sub-ranges of values within the overall range.  Each sub-range can be
+of variable width and overlap with other sub-ranges.  An atom with an
+attribute value is mapped to one of the sub-ranges and assigned that
+color.
+
+A *sequential* color map is similar to a discrete color map except that
+all sub-ranges are of equal width and discrete colors are assigned to
+each sub-range in a round-robin fashion until the overall range is
+covered from *lo* to *hi*.
+
+An *absolute* color map is one in which the numeric settings
+associated with assigned colors are specified explicitly as values
+within the range.
+
+A *fractional* color map is one in which the numeric settings
+associated with assigned colors are specified as a fractional position
+within the range.
+
+For a continuous color map, the numeric settings are the specific
+values each color is assigned to.  For a discrete color map, the
+numeric settings are the bounds of each sub-range.  For a sequential
+color map, the numeric settings is the width of all the sub-ranges.
+For example if the overall range is from -10.0 to 10.0, and the color
+red is to be assigned to atoms with an attribute value of 5.0, then
+for an absolute color map the numeric value of 5.0 should map to red.
+But for a fractional map, the numeric value of 0.75 should map to red,
+since 5.0 is 3/4 of the way from -10.0 to 10.0.
 
 The *delta* setting must be specified for all styles, but is only used
-for the sequential style; otherwise the value is ignored.  It
-specifies the bin size to use within the range for assigning
-consecutive colors to.  For example, if the range is from :math:`-10.0` to
-:math:`10.0` and a *delta* of :math:`1.0` is used, then 20 colors will be
-assigned to the range.  The first will be from
-:math:`-10.0 \le \text{color1} < -9.0`, then second from
+for the *sequential* style; otherwise the setting is ignored.  It
+specifies the bin size of the sub-ranges of values described above,
+For example, if the overall range is from :math:`-10.0` to
+:math:`10.0` and a *delta* of :math:`1.0` is used, then 20 colors will
+be assigned to a series of sub-ranges.  The first sub-range will be
+from :math:`-10.0 \le \text{color1} < -9.0`, the second from
 :math:`-9.0 \le color2 < -8.0`, etc.
 
-The *N* setting is how many entries follow.  The format of the entries
-depends on whether the color map style is continuous, discrete or
-sequential.  In all cases the *color* setting can be any of the 140
-pre-defined colors (see below) or a color name defined by the
-dump_modify color option.
+The *N* setting is how many color entries follow.  The format of each
+color entry depends on whether the color map style is continuous,
+discrete, or sequential.  For each entry, the specified *color* can be
+any of the 140 pre-defined colors (see below) or a color name defined
+by the dump_modify color option.
 
-For continuous color maps, each entry has a *value* and a *color*\ .
-The *value* is either a number within the range of values or *min* or
-*max*\ .  The *value* of the first entry must be *min* and the *value*
-of the last entry must be *max*\ .  Any entries in between must have
-increasing values.  Note that numeric values can be specified either
-as absolute numbers or as fractions (0.0 to 1.0) of the range,
-depending on the "a" or "f" in the style setting for the color map.
+For *continuous* color maps, each entry has a *value* and a *color*\ .
+The *value* is either a number within the *lo/hi* range of values or
+*min* or *max*\ .  The *value* for the first entry must be *min* and
+the *value* for the last entry must be *max*\ .  In-between entries
+must have increasing numeric values.  There must be 2 or more entries.
+Note that numeric values are specified either as absolute numbers or
+as fractions (0.0 to 1.0) of the range, depending on the "a" or "f" in
+the style setting for the color map.
 
-Here is how the entries are used to determine the color of an individual
-atom, given the value :math:`X` of its atom attribute.  :math:`X` will
-fall between 2 of the entry values.  The color of the atom is linearly
-interpolated (in each of the RGB values) between the 2 colors associated
-with those entries.  For example, if :math:`X = -5.0` and the two
-surrounding entries are "red" at :math:`-10.0` and "blue" at
-:math:`0.0`, then the atom's color will be halfway between "red" and
-"blue", which happens to be "purple".
+Here is how the *N* entries are used to determine the color of an
+individual atom, based on the value :math:`X` of its atom attribute.
+:math:`X` will fall between 2 of the entry values.  The color of the
+atom is linearly interpolated (in each of the RGB values) between the
+2 colors associated with those entries.  For example, if :math:`X =
+-5.0` and the two surrounding entries are "red" at :math:`-10.0` and
+"blue" at :math:`0.0`, then the atom's color will be halfway between
+"red" and "blue", which in this case is "purple".
 
-For discrete color maps, each entry has a *lo* and *hi* value and a
+For *discrete* color maps, each entry has a *lo* and *hi* value and a
 *color*\ .  The *lo* and *hi* settings are either numbers within the
-range of values or *lo* can be *min* or *hi* can be *max*\ .  The *lo*
-and *hi* settings of the last entry must be *min* and *max*\ .  Other
+range of values or *min* (for *lo) or *max* (for *hi*).  The *lo* and
+*hi* settings of the last entry must be *min* and *max*\ .  Other
 entries can have any *lo* and *hi* values and the sub-ranges of
-different values can overlap.  Note that numeric *lo* and *hi* values
-can be specified either as absolute numbers or as fractions (0.0 to 1.0)
-of the range, depending on the "a" or "f" in the style setting for the
-color map.
+different entries can overlap.  There must be one or more entries.
+Note that numeric *lo* and *hi* values are specified either as
+absolute numbers or as fractions (0.0 to 1.0) of the range, depending
+on the "a" or "f" in the style setting for the color map.  The lo/hi
+values in each sub-range must satisfy lo < hi.
 
-Here is how the entries are used to determine the color of an individual
-atom, given the value X of its atom attribute.  The entries are scanned
-from first to last.  The first time that *lo* <= X <= *hi*, X is
-assigned the color associated with that entry.  You can think of the
-last entry as assigning a default color (since it will always be matched
-by X), and the earlier entries as colors that override the default.
-Also note that no interpolation of a color RGB is done.  All atoms will
-be drawn with one of the colors in the list of entries.
+Here is how the *N* entries are used to determine the color of an
+individual atom, based on the value :math:`X` of its atom attribute.
+The entries are scanned from first to last.  The first time that *lo*
+<= X <= *hi*, X is assigned the color associated with that entry.
+This means can the last entry can be thought of as a default color
+(since it will always be matched by X); the earlier entries override
+the default.  Note that for a *discrete* map, no interpolation of a
+color RGB values is done.  All atoms will be drawn with one of the
+colors in the list of entries.
 
-For sequential color maps, each entry has only a *color*\ .  Here is how
-the entries are used to determine the color of an individual atom,
-given the value X of its atom attribute.  The range is partitioned
-into N bins of width *binsize*\ .  Thus X will fall in a specific bin
-from 1 to N, say the Mth bin.  If it falls on a boundary between 2
-bins, it is considered to be in the higher of the 2 bins.  Each bin is
-assigned a color from the E entries.  If E < N, then the colors are
-repeated.  For example if 2 entries with colors red and green are
-specified, then the odd numbered bins will be red and the even bins
-green.  The color of the atom is the color of its bin.  Note that the
-sequential color map is really a shorthand way of defining a discrete
-color map without having to specify where all the bin boundaries are.
+For *sequential* color maps, each entry has only a *color*\ .  There
+must be 1 or more entries.  Here is how the *N* entries are used to
+determine the color of an individual atom, given the value X of its
+atom attribute.  The range is overlaid with M bins of width *delta*\ ,
+the last of which may extend beyond the *hi* boundary of the range.
+Thus X will fall in a specific bin from 1 to M.  If it falls on a
+boundary between 2 bins, it is considered to be in the higher of the 2
+bins (except in the case of 2 bins whose boundary is the *hi*
+boundary, it is considered to be in the lower of the 2 bins).  Each of
+the M bins is assigned a color from the *N* entries.  If M < *N*, then
+the colors are repeated in a round-robin fashion.  For example if 2
+entries with colors red and green are specified, then the odd numbered
+bins will be red and the even bins green.  An atom's color is the
+color of its bin.
 
 Here is an example of using a sequential color map to color all the
-atoms in individual molecules with a different color.  See the
-examples/pour/in.pour.2d.molecule input script for an example of how
-this is used.
+atoms in individual molecules with a different color based on its
+molecule ID.  See the examples/pour/in.pour.2d.molecule input script
+for an example of how this is used.
 
 .. code-block:: LAMMPS
 
@@ -942,8 +922,9 @@ this is used.
                    zoom 1.6 adiam 1.5
    dump_modify     1 pad 5 amap 0 10 sa 1 10 ${colors}
 
-In this case, 10 colors are defined, and molecule IDs are
-mapped to one of the colors, even if there are 1000s of molecules.
+In this case, the sequential color map has 10 color entries, and
+molecule IDs are mapped to one of the colors, even if there are 1000s
+of molecules.
 
 ----------
 

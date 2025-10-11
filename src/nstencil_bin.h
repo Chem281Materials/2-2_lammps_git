@@ -13,32 +13,32 @@
 
 #ifdef NSTENCIL_CLASS
 // clang-format off
-using NStencilFullBin2d = NStencilBin<0, 0, 0>;
+typedef NStencilBin<0, 0, 0> NStencilFullBin2d;
 NStencilStyle(full/bin/2d,
               NStencilFullBin2d,
               NS_FULL | NS_BIN | NS_2D | NS_ORTHO | NS_TRI);
 
-using NStencilFullBin3d = NStencilBin<0, 1, 0>;
+typedef NStencilBin<0, 1, 0> NStencilFullBin3d;
 NStencilStyle(full/bin/3d,
               NStencilFullBin3d,
               NS_FULL | NS_BIN | NS_3D | NS_ORTHO | NS_TRI);
 
-using NStencilHalfBin2d = NStencilBin<1, 0, 0>;
+typedef NStencilBin<1, 0, 0> NStencilHalfBin2d;
 NStencilStyle(half/bin/2d,
               NStencilHalfBin2d,
               NS_HALF | NS_BIN | NS_2D | NS_ORTHO);
 
-using NStencilHalfBin2dTri = NStencilBin<1, 0, 1>;
+typedef NStencilBin<1, 0, 1> NStencilHalfBin2dTri;
 NStencilStyle(half/bin/2d/tri,
               NStencilHalfBin2dTri,
               NS_HALF | NS_BIN | NS_2D | NS_TRI);
 
-using NStencilHalfBin3d = NStencilBin<1, 1, 0>;
+typedef NStencilBin<1, 1, 0> NStencilHalfBin3d;
 NStencilStyle(half/bin/3d,
               NStencilHalfBin3d,
               NS_HALF | NS_BIN | NS_3D | NS_ORTHO);
 
-using NStencilHalfBin3dTri = NStencilBin<1, 1, 1>;
+typedef NStencilBin<1, 1, 1> NStencilHalfBin3dTri;
 NStencilStyle(half/bin/3d/tri,
               NStencilHalfBin3dTri,
               NS_HALF | NS_BIN | NS_3D | NS_TRI);

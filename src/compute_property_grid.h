@@ -61,7 +61,7 @@ class ComputePropertyGrid : public Compute {
   void allocate_grid();
   void deallocate_grid();
 
-  using FnPtrPack = void (ComputePropertyGrid::*)(int);
+  typedef void (ComputePropertyGrid::*FnPtrPack)(int);
   FnPtrPack *pack_choice;    // ptrs to pack functions
 
   void pack_id(int);

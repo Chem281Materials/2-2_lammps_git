@@ -28,10 +28,17 @@
 #ifndef LMP_LMPTYPE_H
 #define LMP_LMPTYPE_H
 
-// C++17 check
+// C++11 check
 
+#if __cplusplus < 201103L
+#error LAMMPS requires a C++11 (or later) compliant compiler. Enable C++11 compatibility or upgrade the compiler.
+#endif
+
+// C++17 check
+#ifndef LAMMPS_CXX11
 #if __cplusplus < 201703L
-#error LAMMPS requires a C++17 (or later) compliant compiler. Enable C++17 compatibility or upgrade the compiler.
+#error LAMMPS is planning to transition to requiring C++17. To disable this error please use a C++17 compliant compiler, enable C++17 support, or define -DLAMMPS_CXX11 in your makefile or when running cmake
+#endif
 #endif
 
 #ifndef __STDC_LIMIT_MACROS
@@ -97,10 +104,10 @@ static constexpr uint32_t MEMCPYMASK = (static_cast<uint32_t>(1) << 31) - 1U;
 
 #ifdef LAMMPS_SMALLBIG
 
-using smallint = int;
-using imageint = int;
-using tagint = int;
-using bigint = int64_t;
+typedef int smallint;
+typedef int imageint;
+typedef int tagint;
+typedef int64_t bigint;
 
 #define MAXSMALLINT INT_MAX
 #define MAXTAGINT INT_MAX
@@ -132,10 +139,10 @@ using bigint = int64_t;
 
 #ifdef LAMMPS_BIGBIG
 
-using smallint = int;
-using imageint = int64_t;
-using tagint = int64_t;
-using bigint = int64_t;
+typedef int smallint;
+typedef int64_t imageint;
+typedef int64_t tagint;
+typedef int64_t bigint;
 
 #define MAXSMALLINT INT_MAX
 #define MAXTAGINT INT64_MAX

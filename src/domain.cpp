@@ -100,7 +100,7 @@ Domain::Domain(LAMMPS *lmp) : Pointers(lmp)
   boxhi_lamda[0] = boxhi_lamda[1] = boxhi_lamda[2] = 1.0;
 
   lattice = nullptr;
-  auto *args = new char*[2];
+  auto args = new char*[2];
   args[0] = (char *) "none";
   args[1] = (char *) "1.0";
   set_lattice(2,args);
@@ -125,7 +125,7 @@ Domain::~Domain()
 {
   if (copymode) return;
 
-  for (const auto &reg : regions) delete reg;
+  for (auto &reg : regions) delete reg;
   regions.clear();
   delete lattice;
   delete region_map;
@@ -190,7 +190,7 @@ void Domain::init()
 
   // region inits
 
-  for (const auto &reg : regions) reg->init();
+  for (auto &reg : regions) reg->init();
 }
 
 /* ----------------------------------------------------------------------
@@ -1136,7 +1136,7 @@ void Domain::box_too_small_check()
       delx = x[i][0] - x[k][0];
       dely = x[i][1] - x[k][1];
       delz = x[i][2] - x[k][2];
-      minimum_image(FLERR, delx,dely,delz);
+      minimum_image(delx,dely,delz);
       rsq = delx*delx + dely*dely + delz*delz;
       maxbondme = MAX(maxbondme,rsq);
     }
@@ -1205,7 +1205,6 @@ void Domain::subbox_too_small_check(double thresh)
                    "could lead to lost atoms");
 }
 
-// clang-format on
 /* ----------------------------------------------------------------------
    minimum image convention in periodic dimensions
    use 1/2 of box size as test
@@ -1219,45 +1218,39 @@ void Domain::subbox_too_small_check(double thresh)
 ------------------------------------------------------------------------- */
 
 static constexpr double MAXIMGCOUNT = 16;
-void Domain::minimum_image(const std::string &file, int line, double &dx, double &dy,
-                           double &dz) const
+
+void Domain::minimum_image(double &dx, double &dy, double &dz) const
 {
   if (triclinic == 0) {
     if (xperiodic) {
       if (fabs(dx) > (MAXIMGCOUNT * xprd))
-        error->one(file, line, "Atoms have moved too far apart ({}) for minimum image\n", dx);
+        error->one(FLERR, "Atoms have moved too far apart ({}) for minimum image\n", dx);
       while (fabs(dx) > xprd_half) {
-        if (dx < 0.0)
-          dx += xprd;
-        else
-          dx -= xprd;
+        if (dx < 0.0) dx += xprd;
+        else dx -= xprd;
       }
     }
     if (yperiodic) {
       if (fabs(dy) > (MAXIMGCOUNT * yprd))
-        error->one(file, line, "Atoms have moved too far apart ({}) for minimum image\n", dy);
+        error->one(FLERR, "Atoms have moved too far apart ({}) for minimum image\n", dy);
       while (fabs(dy) > yprd_half) {
-        if (dy < 0.0)
-          dy += yprd;
-        else
-          dy -= yprd;
+        if (dy < 0.0) dy += yprd;
+        else dy -= yprd;
       }
     }
     if (zperiodic) {
       if (fabs(dz) > (MAXIMGCOUNT * zprd))
-        error->one(file, line, "Atoms have moved too far apart ({}) for minimum image\n", dz);
+        error->one(FLERR, "Atoms have moved too far apart ({}) for minimum image\n", dz);
       while (fabs(dz) > zprd_half) {
-        if (dz < 0.0)
-          dz += zprd;
-        else
-          dz -= zprd;
+        if (dz < 0.0) dz += zprd;
+        else dz -= zprd;
       }
     }
 
   } else {
     if (zperiodic) {
       if (fabs(dz) > (MAXIMGCOUNT * zprd))
-        error->one(file, line, "Atoms have moved too far apart ({}) for minimum image\n", dz);
+        error->one(FLERR, "Atoms have moved too far apart ({}) for minimum image\n", dz);
       while (fabs(dz) > zprd_half) {
         if (dz < 0.0) {
           dz += zprd;
@@ -1272,7 +1265,7 @@ void Domain::minimum_image(const std::string &file, int line, double &dx, double
     }
     if (yperiodic) {
       if (fabs(dy) > (MAXIMGCOUNT * yprd))
-        error->one(file, line, "Atoms have moved too far apart ({}) for minimum image\n", dy);
+        error->one(FLERR, "Atoms have moved too far apart ({}) for minimum image\n", dy);
       while (fabs(dy) > yprd_half) {
         if (dy < 0.0) {
           dy += yprd;
@@ -1285,12 +1278,10 @@ void Domain::minimum_image(const std::string &file, int line, double &dx, double
     }
     if (xperiodic) {
       if (fabs(dx) > (MAXIMGCOUNT * xprd))
-        error->one(file, line, "Atoms have moved too far apart ({}) for minimum image\n", dx);
+        error->one(FLERR, "Atoms have moved too far apart ({}) for minimum image\n", dx);
       while (fabs(dx) > xprd_half) {
-        if (dx < 0.0)
-          dx += xprd;
-        else
-          dx -= xprd;
+        if (dx < 0.0) dx += xprd;
+        else dx -= xprd;
       }
     }
   }
@@ -1307,63 +1298,61 @@ void Domain::minimum_image(const std::string &file, int line, double &dx, double
      this applies for example to fix rigid/small
 ------------------------------------------------------------------------- */
 
-void Domain::minimum_image_big(const std::string &file, int line, double &dx, double &dy,
-                               double &dz) const
+void Domain::minimum_image_big(double &dx, double &dy, double &dz) const
 {
   if (triclinic == 0) {
     if (xperiodic) {
-      double dfactor = dx / xprd + 0.5;
+      double dfactor = dx/xprd + 0.5;
       if (dx < 0) dfactor -= 1.0;
       if (dfactor > MAXSMALLINT)
-        error->one(file, line, "Atoms have moved too far apart ({}) for minimum image\n", dx);
+        error->one(FLERR, "Atoms have moved too far apart ({}) for minimum image\n", dx);
       dx -= xprd * static_cast<int>(dfactor);
     }
     if (yperiodic) {
-      double dfactor = dy / yprd + 0.5;
+      double dfactor = dy/yprd + 0.5;
       if (dy < 0) dfactor -= 1.0;
       if (dfactor > MAXSMALLINT)
-        error->one(file, line, "Atoms have moved too far apart ({}) for minimum image\n", dy);
+        error->one(FLERR, "Atoms have moved too far apart ({}) for minimum image\n", dy);
       dy -= yprd * static_cast<int>(dfactor);
     }
     if (zperiodic) {
-      double dfactor = dz / zprd + 0.5;
+      double dfactor = dz/zprd + 0.5;
       if (dz < 0) dfactor -= 1.0;
       if (dfactor > MAXSMALLINT)
-        error->one(file, line, "Atoms have moved too far apart ({}) for minimum image\n", dz);
+        error->one(FLERR, "Atoms have moved too far apart ({}) for minimum image\n", dz);
       dz -= zprd * static_cast<int>(dfactor);
     }
 
   } else {
     if (zperiodic) {
-      double dfactor = dz / zprd + 0.5;
+      double dfactor = dz/zprd + 0.5;
       if (dz < 0) dfactor -= 1.0;
       if (dfactor > MAXSMALLINT)
-        error->one(file, line, "Atoms have moved too far apart ({}) for minimum image\n", dz);
+        error->one(FLERR, "Atoms have moved too far apart ({}) for minimum image\n", dz);
       int factor = static_cast<int>(dfactor);
       dz -= zprd * factor;
       dy -= yz * factor;
       dx -= xz * factor;
     }
     if (yperiodic) {
-      double dfactor = dy / yprd + 0.5;
+      double dfactor = dy/yprd + 0.5;
       if (dy < 0) dfactor -= 1.0;
       if (dfactor > MAXSMALLINT)
-        error->one(file, line, "Atoms have moved too far apart ({}) for minimum image\n", dy);
+        error->one(FLERR, "Atoms have moved too far apart ({}) for minimum image\n", dy);
       int factor = static_cast<int>(dfactor);
       dy -= yprd * factor;
       dx -= xy * factor;
     }
     if (xperiodic) {
-      double dfactor = dx / xprd + 0.5;
+      double dfactor = dx/xprd + 0.5;
       if (dx < 0) dfactor -= 1.0;
       if (dfactor > MAXSMALLINT)
-        error->one(file, line, "Atoms have moved too far apart ({}) for minimum image\n", dx);
+        error->one(FLERR, "Atoms have moved too far apart ({}) for minimum image\n", dx);
       dx -= xprd * static_cast<int>(dfactor);
     }
   }
 }
 
-// clang-format off
 /* ----------------------------------------------------------------------
    return local index of atom J or any of its images that is closest to atom I
    if J is not a valid index like -1, just return it
@@ -1538,16 +1527,19 @@ void Domain::closest_image(const double * const xi, const double * const xj, dou
 }
 
 /* ----------------------------------------------------------------------
-   remap the point into the periodic box no matter how far away
+   remap the point X into the periodic box no matter how far away
    adjust 3 image flags encoded in image accordingly
    resulting coord must satisfy lo <= coord < hi
    MAX is important since coord - prd < lo can happen when coord = hi
    for triclinic, point is converted to lamda coords (0-1) before doing remap
-   image = 10 bits for each dimension
+   image = 10 or 20 bits for each dimension
    increment/decrement in wrap-around fashion
+   if V is specified (default = NULL) and deform_vremap set by fix deform:
+     also remap v via h_rate calclated by fix deform
+     currently only used by fix rigid commands to remap body VCM
 ------------------------------------------------------------------------- */
 
-void Domain::remap(double *x, imageint &image)
+void Domain::remap(double *x, imageint &image, double *v)
 {
   double *lo,*hi,*period,*coord;
   double lamda[3];
@@ -1569,6 +1561,7 @@ void Domain::remap(double *x, imageint &image)
   if (xperiodic) {
     while (coord[0] < lo[0]) {
       coord[0] += period[0];
+      if (deform_vremap && v) v[0] += h_rate[0];
       idim = image & IMGMASK;
       otherdims = image ^ idim;
       idim--;
@@ -1577,6 +1570,7 @@ void Domain::remap(double *x, imageint &image)
     }
     while (coord[0] >= hi[0]) {
       coord[0] -= period[0];
+      if (deform_vremap && v) v[0] -= h_rate[0];
       idim = image & IMGMASK;
       otherdims = image ^ idim;
       idim++;
@@ -1589,6 +1583,10 @@ void Domain::remap(double *x, imageint &image)
   if (yperiodic) {
     while (coord[1] < lo[1]) {
       coord[1] += period[1];
+      if (deform_vremap && v) {
+        v[0] += h_rate[5];
+        v[1] += h_rate[1];
+      }
       idim = (image >> IMGBITS) & IMGMASK;
       otherdims = image ^ (idim << IMGBITS);
       idim--;
@@ -1597,6 +1595,10 @@ void Domain::remap(double *x, imageint &image)
     }
     while (coord[1] >= hi[1]) {
       coord[1] -= period[1];
+      if (deform_vremap && v) {
+        v[0] -= h_rate[5];
+        v[1] -= h_rate[1];
+      }
       idim = (image >> IMGBITS) & IMGMASK;
       otherdims = image ^ (idim << IMGBITS);
       idim++;
@@ -1609,6 +1611,11 @@ void Domain::remap(double *x, imageint &image)
   if (zperiodic) {
     while (coord[2] < lo[2]) {
       coord[2] += period[2];
+      if (deform_vremap && v) {
+        v[0] += h_rate[4];
+        v[1] += h_rate[3];
+        v[2] += h_rate[2];
+      }
       idim = image >> IMG2BITS;
       otherdims = image ^ (idim << IMG2BITS);
       idim--;
@@ -1617,6 +1624,11 @@ void Domain::remap(double *x, imageint &image)
     }
     while (coord[2] >= hi[2]) {
       coord[2] -= period[2];
+      if (deform_vremap && v) {
+        v[0] -= h_rate[4];
+        v[1] -= h_rate[3];
+        v[2] -= h_rate[2];
+      }
       idim = image >> IMG2BITS;
       otherdims = image ^ (idim << IMG2BITS);
       idim++;
@@ -1630,7 +1642,7 @@ void Domain::remap(double *x, imageint &image)
 }
 
 /* ----------------------------------------------------------------------
-   remap the point into the periodic box no matter how far away
+   remap the point X into the periodic box no matter how far away
    no image flag calculation
    resulting coord must satisfy lo <= coord < hi
    MAX is important since coord - prd < lo can happen when coord = hi
@@ -1677,7 +1689,7 @@ void Domain::remap(double *x)
 }
 
 /* ----------------------------------------------------------------------
-   remap all points into the periodic box no matter how far away
+   remap all atom coords into the periodic box no matter how far away
    adjust 3 image flags encoded in image accordingly
    resulting coord must satisfy lo <= coord < hi
    MAX is important since coord - prd < lo can happen when coord = hi
@@ -2039,7 +2051,7 @@ void Domain::delete_region(Region *reg)
 
 void Domain::delete_region(const std::string &id)
 {
-  auto *reg = get_region_by_id(id);
+  auto reg = get_region_by_id(id);
   if (!reg) error->all(FLERR,"Delete region {} does not exist", id);
   delete_region(reg);
 }
@@ -2051,7 +2063,7 @@ void Domain::delete_region(const std::string &id)
 
 Region *Domain::get_region_by_id(const std::string &name) const
 {
-  for (const auto &reg : regions)
+  for (auto &reg : regions)
     if (name == reg->id) return reg;
   return nullptr;
 }
@@ -2066,7 +2078,7 @@ const std::vector<Region *> Domain::get_region_by_style(const std::string &name)
   std::vector<Region *> matches;
   if (name.empty()) return matches;
 
-  for (const auto &reg : regions)
+  for (auto &reg : regions)
     if (name == reg->style)  matches.push_back(reg);
 
   return matches;

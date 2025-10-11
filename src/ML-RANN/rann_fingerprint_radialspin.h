@@ -59,4 +59,4 @@ namespace RANN {
 
 }    // namespace LAMMPS_NS
 
-#endif /* FINGERPRINT_RADIAL_H */
+#endif /* FINGERPRINT_RADIAL_H_ */

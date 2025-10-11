@@ -58,9 +58,9 @@ static double mypow(double x, int n)
   return yy;
 }
 
-using dbl3_t = struct {
+typedef struct {
   double x, y, z;
-};
+} dbl3_t;
 
 /* ---------------------------------------------------------------------- */
 

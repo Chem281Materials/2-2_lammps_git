@@ -26,6 +26,7 @@
 #include "omp_compat.h"
 using namespace LAMMPS_NS;
 using MathSpecial::powint;
+using MathSpecial::square;
 
 /* ---------------------------------------------------------------------- */
 

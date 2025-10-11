@@ -50,10 +50,10 @@ class Image : protected Pointers {
   void write_PPM(FILE *);
   void view_params(double, double, double, double, double, double);
 
-  void draw_sphere(const double *, const double *, double);
-  void draw_cube(const double *, const double *, double);
-  void draw_cylinder(const double *, const double *, const double *, double, int);
-  void draw_triangle(const double *, const double *, const double *, const double *);
+  void draw_sphere(double *, double *, double);
+  void draw_cube(double *, double *, double);
+  void draw_cylinder(double *, double *, double *, double, int);
+  void draw_triangle(double *, double *, double *, double *);
   void draw_box(double (*)[3], double);
   void draw_axes(double (*)[3], double);
 
@@ -127,7 +127,7 @@ class Image : protected Pointers {
 
   // internal methods
 
-  void draw_pixel(int, int, double, const double *, const double *);
+  void draw_pixel(int, int, double, double *, double *);
   void compute_SSAO();
 
   // inline functions
@@ -165,8 +165,13 @@ class ColorMap : protected Pointers {
   class Image *image;              // caller with color2rgb() method
   int mstyle, mrange;              // 2-letter style/range of color map
   int mlo, mhi;                    // bounds = NUMERIC or MINVALUE or MAXVALUE
+  int rounddown_flag;              // for sequential color map,
+                                   // ensure value at hi end of range is not
+                                   //   assigned color of bin starting at hi,
+                                   //   but rather the color of bin ending at hi
   double mlovalue, mhivalue;       // user bounds if NUMERIC
   double locurrent, hicurrent;     // current bounds for this snapshot
+                                   //   from user bounds or dynamic bounds
   double mbinsize, mbinsizeinv;    // bin size for sequential color map
   double interpolate[3];           // local storage for returned RGB color
 
