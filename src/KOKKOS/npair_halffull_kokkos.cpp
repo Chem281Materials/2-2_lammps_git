@@ -88,7 +88,7 @@ void NPairHalffullKokkos<DeviceType,NEWTON,TRI,TRIM>::operator()(TagNPairHalfful
   int n = 0;
 
   const int i = d_ilist_full(ii);
-  double xtmp,ytmp,ztmp;
+  F_FLOAT xtmp,ytmp,ztmp;
   if (NEWTON || TRIM) {
     xtmp = x(i,0);
     ytmp = x(i,1);

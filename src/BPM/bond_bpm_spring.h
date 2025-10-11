@@ -46,12 +46,13 @@ class BondBPMSpring : public BondBPM {
   double *k, *av, *ecrit, *gamma;
   int smooth_flag, normalize_flag, volume_flag;
 
-  int index_vol, index_vol0, vol0_calculated, comm_stage, nmax;
+  int index_vol, index_vol0, nmax;
   char *id_fix_property_bond;
-  double *dvol0;
+  double *vol_current, *dvol0;
 
   void allocate();
-  void store_data() override;
+  void store_data();
+  double store_bond(int, int, int);
   int calculate_vol();
   void update_vol0();
 };

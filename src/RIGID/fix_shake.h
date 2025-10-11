@@ -41,6 +41,7 @@ class FixShake : public Fix {
   void post_force_respa(int, int, int) override;
   void min_pre_reverse(int, int) override;
   void min_post_force(int) override;
+  void post_run() override;
 
   double memory_usage() override;
   void grow_arrays(int) override;
@@ -140,7 +141,7 @@ class FixShake : public Fix {
   void shake3(int);
   void shake4(int);
   void shake3angle(int);
-  double bond_force(int, int, double);
+  void bond_force(int, int, double);
   virtual void stats();
   int bondtype_findset(int, tagint, tagint, int);
   int angletype_findset(int, tagint, tagint, int);

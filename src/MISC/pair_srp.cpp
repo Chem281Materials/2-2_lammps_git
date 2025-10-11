@@ -63,15 +63,13 @@ static const char cite_srp[] =
   " pages =   {134903}\n"
   "}\n\n";
 
-namespace {
-int srp_instance = 0;
-}
+static int srp_instance = 0;
 
 /* ----------------------------------------------------------------------
  set size of pair comms in constructor
  ---------------------------------------------------------------------- */
 
-PairSRP::PairSRP(LAMMPS *lmp) : Pair(lmp)
+PairSRP::PairSRP(LAMMPS *lmp) : Pair(lmp), fix_id(nullptr)
 {
   writedata = 1;
   single_enable = 0;
@@ -86,8 +84,8 @@ PairSRP::PairSRP(LAMMPS *lmp) : Pair(lmp)
   //   this should be early enough that FixSRP::pre_exchange()
   //   will be invoked before other fixes that migrate atoms
   //   this is checked for in FixSRP
-  fix_id = fmt::format("{:02d}_FIX_SRP", srp_instance);
-  f_srp = modify->add_fix(fix_id + "_FIX_SRP all SRP");
+
+  f_srp = dynamic_cast<FixSRP *>(modify->add_fix(fmt::format("{:02d}_FIX_SRP all SRP", srp_instance)));
   ++srp_instance;
 }
 
@@ -485,7 +483,7 @@ void PairSRP::init_style()
   arg1[0] = (char *) "norm";
   arg1[1] = (char *) "no";
   output->thermo->modify_params(2, arg1);
-  if (comm->me == 0) utils::logmesg(lmp, "Thermo normalization turned off by pair srp\n");
+  if (comm->me == 0) error->message(FLERR,"Thermo normalization turned off by pair srp");
 
   neighbor->add_request(this);
 }

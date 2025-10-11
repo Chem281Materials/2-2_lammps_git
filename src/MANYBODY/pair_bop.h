@@ -57,18 +57,18 @@ class PairBOP : public Pair {
   struct PairList1 {
     double r, dis[3];
     double betaS, dBetaS, betaP, dBetaP, rep, dRep;
-    PairList1() = default;
+    PairList1() {};
   };
 
   struct PairList2 {
     double r, dis[3];
     double rep, dRep;
-    PairList2() = default;
+    PairList2() {};
   };
 
   struct TripleList {
     double G, dG, cosAng, dCosAngi[3], dCosAngj[3], dCosAngk[3];
-    TripleList() = default;
+    TripleList() {};
   };
 
   struct B_SG {

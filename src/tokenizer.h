@@ -36,11 +36,11 @@ class Tokenizer {
 
  public:
   Tokenizer(std::string str, std::string separators = TOKENIZER_DEFAULT_SEPARATORS);
-  Tokenizer(Tokenizer &&) noexcept;
+  Tokenizer(Tokenizer &&);
   Tokenizer(const Tokenizer &);
   Tokenizer &operator=(const Tokenizer &);
-  Tokenizer &operator=(Tokenizer &&) noexcept;
-  void swap(Tokenizer &) noexcept;
+  Tokenizer &operator=(Tokenizer &&);
+  void swap(Tokenizer &);
 
   void reset();
   void skip(int n = 1);
@@ -111,10 +111,10 @@ class ValueTokenizer {
   ValueTokenizer(const std::string &str,
                  const std::string &separators = TOKENIZER_DEFAULT_SEPARATORS);
   ValueTokenizer(const ValueTokenizer &) = default;
-  ValueTokenizer(ValueTokenizer &&) noexcept;
+  ValueTokenizer(ValueTokenizer &&);
   ValueTokenizer &operator=(const ValueTokenizer &);
-  ValueTokenizer &operator=(ValueTokenizer &&) noexcept;
-  void swap(ValueTokenizer &) noexcept;
+  ValueTokenizer &operator=(ValueTokenizer &&);
+  void swap(ValueTokenizer &);
 
   std::string next_string();
   tagint next_tagint();

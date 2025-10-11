@@ -93,9 +93,7 @@ TextFileReader::~TextFileReader()
   delete[] line;
 }
 
-/** adjust line buffer size
- *
- * \param  newsize  New size of the internal line buffer */
+/** adjust line buffer size */
 
 void TextFileReader::set_bufsize(int newsize)
 {

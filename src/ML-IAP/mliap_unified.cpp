@@ -26,6 +26,8 @@
 #include "mliap_data.h"
 #include "mliap_unified_couple.h"
 #include "pair_mliap.h"
+#include "python_compat.h"
+#include "utils.h"
 
 using namespace LAMMPS_NS;
 
@@ -209,8 +211,8 @@ MLIAPBuildUnified_t LAMMPS_NS::build_unified(char *unified_fname, MLIAPData *dat
   }
 
   // Connect dummy model, dummy descriptor, data to Python unified
-  auto *model = new MLIAPDummyModel(lmp, coefffilename);
-  auto *descriptor = new MLIAPDummyDescriptor(lmp);
+  MLIAPDummyModel *model = new MLIAPDummyModel(lmp, coefffilename);
+  MLIAPDummyDescriptor *descriptor = new MLIAPDummyDescriptor(lmp);
 
   PyObject *unified_interface = mliap_unified_connect(unified_fname, model, descriptor);
   if (PyErr_Occurred()) {

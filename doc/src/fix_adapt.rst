@@ -440,7 +440,7 @@ this fix uses to reset theta0 needs to generate values in radians.
 
 ----------
 
-.. versionadded:: 12Jun2025
+.. versionadded:: TBD
 
 The *dihedral* keyword uses the specified variable to change the value of
 a dihedral coefficient over time, very similar to how the *angle* keyword

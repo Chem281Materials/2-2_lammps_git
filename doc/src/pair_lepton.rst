@@ -8,17 +8,7 @@
 pair_style lepton command
 =========================
 
-Accelerator Variant: *lepton/omp*
-
-pair_style lepton/coul command
-==============================
-
-Accelerator Variant: *lepton/coul/comp*
-
-pair_style lepton/sphere command
-================================
-
-Accelerator Variant: *lepton/sphere/comp*
+Accelerator Variants: *lepton/omp*, *lepton/coul/comp*, *lepton/sphere/comp*
 
 Syntax
 """"""

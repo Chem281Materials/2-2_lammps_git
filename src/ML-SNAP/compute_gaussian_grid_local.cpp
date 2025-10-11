@@ -16,6 +16,7 @@
 #include "atom.h"
 #include "comm.h"
 #include "error.h"
+#include "force.h"
 #include "math_const.h"
 #include "math_special.h"
 #include "memory.h"
@@ -23,6 +24,7 @@
 #include "update.h"
 
 #include <cmath>
+#include <cstring>
 
 using namespace LAMMPS_NS;
 using MathConst::MY_2PI;
@@ -158,7 +160,7 @@ void ComputeGaussianGridLocal::compute_local()
 double ComputeGaussianGridLocal::memory_usage()
 {
   int n = atom->ntypes + 1;
-  double nbytes = (double) n * sizeof(int);    // map
+  int nbytes = (double) n * sizeof(int);    // map
 
   return nbytes;
 }

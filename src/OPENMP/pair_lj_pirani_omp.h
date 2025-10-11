@@ -17,7 +17,7 @@
 
 #ifdef PAIR_CLASS
 // clang-format off
-PairStyle(lj/pirani/omp,PairLJPiraniOMP);
+PairStyle(lj/pirani,PairLJPirani);
 // clang-format on
 #else
 

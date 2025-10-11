@@ -27,7 +27,6 @@ namespace LAMMPS_NS {
 class RegPrism : public Region {
   friend class CreateBox;
   friend class Region2VMD;
-  friend class DumpImage;
 
  public:
   RegPrism(class LAMMPS *, int, char **);

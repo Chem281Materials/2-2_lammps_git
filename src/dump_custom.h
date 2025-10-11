@@ -121,7 +121,7 @@ class DumpCustom : public Dump {
   void format_endian_binary();
   void format_revision_binary();
 
-  using FnPtrHeader = void (DumpCustom::*)(bigint);
+  typedef void (DumpCustom::*FnPtrHeader)(bigint);
   FnPtrHeader header_choice;    // ptr to write header functions
   void header_binary(bigint);
   void header_binary_triclinic(bigint);
@@ -130,7 +130,7 @@ class DumpCustom : public Dump {
   void header_item_triclinic(bigint);
   void header_item_triclinic_general(bigint);
 
-  using FnPtrWrite = void (DumpCustom::*)(int, double *);
+  typedef void (DumpCustom::*FnPtrWrite)(int, double *);
   FnPtrWrite write_choice;    // ptr to write data functions
   void write_binary(int, double *);
   void write_string(int, double *);
@@ -138,7 +138,7 @@ class DumpCustom : public Dump {
 
   // customize by adding a method prototype
 
-  using FnPtrPack = void (DumpCustom::*)(int);
+  typedef void (DumpCustom::*FnPtrPack)(int);
   FnPtrPack *pack_choice;    // ptrs to pack functions
 
   void pack_compute(int);

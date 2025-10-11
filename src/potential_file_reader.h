@@ -41,7 +41,6 @@ class PotentialFileReader : protected Pointers {
                       const int auto_convert = 0);
   ~PotentialFileReader() override;
 
-  void set_bufsize(int bufsize);
   void ignore_comments(bool value);
 
   void rewind();

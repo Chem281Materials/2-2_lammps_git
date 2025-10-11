@@ -56,7 +56,7 @@ class KokkosLMP {
   int ngpus;
 
   KokkosLMP(class LAMMPS *, int, char **) { kokkos_exists = 0; }
-  ~KokkosLMP() = default;
+  ~KokkosLMP() {}
   static void finalize() {}
   void accelerator(int, char **) {}
   int neigh_list_kokkos(int) { return 0; }
@@ -109,7 +109,6 @@ class ModifyKokkos : public Modify {
   ModifyKokkos(class LAMMPS *lmp) : Modify(lmp) {}
 };
 
-// NOLINTBEGIN
 class DAT {
  public:
   typedef double tdual_xfloat_1d;
@@ -117,7 +116,6 @@ class DAT {
   typedef int tdual_int_1d;
   typedef int tdual_int_2d;
 };
-// NOLINTEND
 
 }    // namespace LAMMPS_NS
 

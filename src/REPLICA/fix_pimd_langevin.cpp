@@ -44,7 +44,6 @@
 
 #include <cmath>
 #include <cstring>
-#include <map>
 
 using namespace LAMMPS_NS;
 using namespace FixConst;
@@ -54,14 +53,12 @@ using MathConst::MY_SQRT2;
 using MathConst::THIRD;
 using MathSpecial::powint;
 
-namespace {
-std::map<int, std::string> Barostats{{FixPIMDLangevin::MTTK, "MTTK"},
-                                     {FixPIMDLangevin::BZP, "BZP"}};
-std::map<int, std::string> Ensembles{{FixPIMDLangevin::NVE, "NVE"},
-                                     {FixPIMDLangevin::NVT, "NVT"},
-                                     {FixPIMDLangevin::NPH, "NPH"},
-                                     {FixPIMDLangevin::NPT, "NPT"}};
-}    // namespace
+static std::map<int, std::string> Barostats{{FixPIMDLangevin::MTTK, "MTTK"},
+                                            {FixPIMDLangevin::BZP, "BZP"}};
+static std::map<int, std::string> Ensembles{{FixPIMDLangevin::NVE, "NVE"},
+                                            {FixPIMDLangevin::NVT, "NVT"},
+                                            {FixPIMDLangevin::NPH, "NPH"},
+                                            {FixPIMDLangevin::NPT, "NPT"}};
 
 /* ---------------------------------------------------------------------- */
 
@@ -1702,7 +1699,7 @@ int FixPIMDLangevin::pack_restart_data(double *list)
 void FixPIMDLangevin::restart(char *buf)
 {
   int n = 0;
-  auto *list = (double *) buf;
+  auto list = (double *) buf;
   for (int i = 0; i < 6; i++) vw[i] = list[n++];
 }
 

@@ -50,13 +50,13 @@
 #endif
 
 #ifdef FFT_SINGLE
-using FFT_SCALAR = float;
+typedef float FFT_SCALAR;
 #define FFT_PRECISION 1
 #define LMP_FFT_PREC "single"
 #define MPI_FFT_SCALAR MPI_FLOAT
 #else
 
-using FFT_SCALAR = double;
+typedef double FFT_SCALAR;
 #define FFT_PRECISION 2
 #define LMP_FFT_PREC "double"
 #define MPI_FFT_SCALAR MPI_DOUBLE

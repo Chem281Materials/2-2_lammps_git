@@ -121,7 +121,7 @@ FixNVTManifoldRattle::FixNVTManifoldRattle(LAMMPS *lmp, int narg, char **arg,
     }
   }
 
-  FixNVTManifoldRattle::reset_dt();
+  reset_dt();
 
   if (!got_temp ) error->all(FLERR,"Fix nvt/manifold/rattle needs 'temp'!");
 

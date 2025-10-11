@@ -48,7 +48,7 @@ DihedralHybrid::~DihedralHybrid()
     delete[] keywords;
   }
 
-  DihedralHybrid::deallocate();
+  deallocate();
 }
 
 /* ---------------------------------------------------------------------- */

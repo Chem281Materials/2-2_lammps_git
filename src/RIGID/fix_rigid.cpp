@@ -38,7 +38,6 @@
 
 #include <cmath>
 #include <cstring>
-#include <utility>
 
 using namespace LAMMPS_NS;
 using namespace FixConst;
@@ -152,7 +151,7 @@ FixRigid::FixRigid(LAMMPS *lmp, int narg, char **arg) :
         if (input->variable->atomstyle(ivariable) == 0)
           error->all(FLERR, "Fix {} custom variable {} is not atom-style variable", style,
                      arg[4] + 2);
-        auto *value = new double[nlocal];
+        auto value = new double[nlocal];
         input->variable->compute_atom(ivariable, 0, value, 1, 0);
         int minval = INT_MAX;
         for (i = 0; i < nlocal; i++)
@@ -706,14 +705,14 @@ void FixRigid::init()
   // if earlyflag, warn if any post-force fixes come after a rigid fix
 
   int count = 0;
-  for (const auto &ifix : modify->get_fix_list())
+  for (auto &ifix : modify->get_fix_list())
     if (ifix->rigid_flag) count++;
   if (count > 1 && comm->me == 0)
     error->warning(FLERR,"More than one fix rigid");
 
   if (earlyflag) {
     bool rflag = false;
-    for (const auto &ifix : modify->get_fix_list()) {
+    for (auto &ifix : modify->get_fix_list()) {
       if (ifix->rigid_flag) rflag = true;
       if ((comm->me == 0) && rflag && (ifix->setmask() & POST_FORCE) && !ifix->rigid_flag)
         error->warning(FLERR, "Fix {} with ID {} alters forces after fix rigid",
@@ -736,7 +735,7 @@ void FixRigid::init()
   //  error if a fix changing the box comes before rigid fix
 
   bool boxflag = false;
-  for (const auto &ifix : modify->get_fix_list()) {
+  for (auto &ifix : modify->get_fix_list()) {
     if (boxflag && utils::strmatch(ifix->style,"^rigid"))
         error->all(FLERR,"Rigid fixes must come before any box changing fix");
     if (ifix->box_change) boxflag = true;
@@ -745,7 +744,7 @@ void FixRigid::init()
   // add gravity forces based on gravity vector from fix
 
   if (id_gravity) {
-    auto *ifix = modify->get_fix_by_id(id_gravity);
+    auto ifix = modify->get_fix_by_id(id_gravity);
     if (!ifix) error->all(FLERR,"Fix rigid cannot find fix gravity ID {}", id_gravity);
     if (!utils::strmatch(ifix->style,"^gravity"))
       error->all(FLERR,"Fix rigid gravity fix ID {} is not a gravity fix style", id_gravity);
@@ -970,20 +969,24 @@ void FixRigid::initial_integrate(int vflag)
    use domain->remap() in case xcm is far away from box
      due to first-time definition of rigid body in setup_bodies_static()
      or due to box flip
+   also remap vcm if xcm crosses periodic shearing boundary
    also adjust imagebody = rigid body image flags, due to xcm remap
    also reset body xcmimage flags of all atoms in bodies
    xcmimage flags are relative to xcm so that body can be unwrapped
    if don't do this, would need xcm to move with true image flags
      then a body could end up very far away from box
-     set_xv() will then compute huge displacements every step to
-       reset coords of all body atoms to be back inside the box,
-       ditto for triclinic box flip, which causes numeric problems
+   set_xv() would then compute huge displacements every step to
+     reset coords of all body atoms to be back inside the box,
+     ditto for triclinic box flip which could cause numeric problems
 ------------------------------------------------------------------------- */
 
 void FixRigid::pre_neighbor()
 {
-  for (int ibody = 0; ibody < nbody; ibody++)
-    domain->remap(xcm[ibody],imagebody[ibody]);
+  for (int ibody = 0; ibody < nbody; ibody++) {
+    //domain->remap(xcm[ibody],imagebody[ibody]);
+    domain->remap(xcm[ibody],imagebody[ibody],vcm[ibody]);
+  }
+
   image_shift();
 }
 
@@ -1517,11 +1520,6 @@ void FixRigid::set_xv()
         MathExtra::omega_to_angmom(omega[ibody],exone,eyone,ezone,
                                    inertiaatom,angmom_one[i]);
       }
-      if (atom->quat_flag) {
-        quatatom = atom->quat[i];
-        MathExtra::quatquat(quat[ibody],orient[i],quatatom);
-        MathExtra::qnormalize(quatatom);
-      }
       if (eflags[i] & DIPOLE) {
         MathExtra::quat_to_mat(quat[ibody],p);
         MathExtra::matvec(p,dorient[i],mu[i]);
@@ -1719,7 +1717,7 @@ void FixRigid::setup_bodies_static()
   }
 
   // grow extended arrays and set extended flags for each particle
-  // orientflag = 4 if any particle stores ellipsoid or tri orientation or quat
+  // orientflag = 4 if any particle stores ellipsoid or tri orientation
   // orientflag = 1 if any particle stores line orientation
   // dorientflag = 1 if any particle stores dipole orientation
 
@@ -1727,7 +1725,6 @@ void FixRigid::setup_bodies_static()
     if (atom->ellipsoid_flag) orientflag = 4;
     if (atom->line_flag) orientflag = 1;
     if (atom->tri_flag) orientflag = 4;
-    if (atom->quat_flag) orientflag = 4;
     if (atom->mu_flag) dorientflag = 1;
     grow_arrays(atom->nmax);
 
@@ -2068,12 +2065,7 @@ void FixRigid::setup_bodies_static()
                                 ez_space[ibody],delta,displace[i]);
 
     if (extended) {
-      if (atom->quat_flag) {
-        quatatom = atom->quat[i];
-        MathExtra::qconjugate(quat[ibody],qc);
-        MathExtra::quatquat(qc,quatatom,orient[i]);
-        MathExtra::qnormalize(orient[i]);
-      } else if (eflags[i] & ELLIPSOID) {
+      if (eflags[i] & ELLIPSOID) {
         quatatom = ebonus[ellipsoid[i]].quat;
         MathExtra::qconjugate(quat[ibody],qc);
         MathExtra::quatquat(qc,quatatom,orient[i]);
@@ -2353,7 +2345,7 @@ void FixRigid::readfile(int which, double *vec, double **array1, double **array2
   if (nlines == 0) return;
   else if (nlines < 0) error->all(FLERR,"Fix rigid infile has incorrect format");
 
-  auto *buffer = new char[CHUNK*MAXLINE];
+  auto buffer = new char[CHUNK*MAXLINE];
   int nread = 0;
   int me = comm->me;
   while (nread < nlines) {

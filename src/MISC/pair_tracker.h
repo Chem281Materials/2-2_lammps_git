@@ -38,6 +38,8 @@ class PairTracker : public Pair {
   void write_restart_settings(FILE *) override;
   void read_restart_settings(FILE *) override;
   double single(int, int, int, int, double, double, double, double &) override;
+  double atom2cut(int) override;
+  double radii2cut(double, double) override;
   void transfer_history(double *, double *, int, int) override;
 
  protected:
@@ -61,7 +63,7 @@ class PairTracker : public Pair {
 
   int nvalues, ncount;
   double *output_data;
-  using FnPtrPack = void (PairTracker::*)(int, int, int, double *);
+  typedef void (PairTracker::*FnPtrPack)(int, int, int, double *);
   FnPtrPack *pack_choice;    // ptrs to pack functions
 
   void pack_id1(int, int, int, double *);

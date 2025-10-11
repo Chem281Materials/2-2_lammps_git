@@ -1,3 +1,4 @@
+// clang-format off
 /* ----------------------------------------------------------------------
    lammps - large-scale atomic/molecular massively parallel simulator
    https://www.lammps.org/, sandia national laboratories
@@ -11,6 +12,10 @@
    see the readme file in the top-level lammps directory.
 ------------------------------------------------------------------------- */
 
+#include "pointers.h"
+
+#include <vector>
+
 #ifndef UF3_BSPLINE_BASIS3_H
 #define UF3_BSPLINE_BASIS3_H
 
@@ -18,37 +23,17 @@ namespace LAMMPS_NS {
 
 class uf3_bspline_basis3 {
  private:
-  class LAMMPS *lmp;
+  LAMMPS *lmp;
+  //std::vector<double> constants;
 
  public:
   uf3_bspline_basis3(LAMMPS *ulmp, const double *knots, double coefficient);
-  ~uf3_bspline_basis3() = default;
-
-  double constants[16];
-
-  // Evaluate outer-left part of spline
-  double eval0(double rth, double rsq, double r) const
-  {
-    return rth * constants[3] + rsq * constants[2] + r * constants[1] + constants[0];
-  }
-
-  // Evaluate center-left part of spline
-  double eval1(double rth, double rsq, double r) const
-  {
-    return rth * constants[7] + rsq * constants[6] + r * constants[5] + constants[4];
-  }
-
-  // Evaluate center-right part of spline
-  double eval2(double rth, double rsq, double r) const
-  {
-    return rth * constants[11] + rsq * constants[10] + r * constants[9] + constants[8];
-  }
-
-  // Evaluate outer-right part of spline
-  double eval3(double rth, double rsq, double r) const
-  {
-    return rth * constants[15] + rsq * constants[14] + r * constants[13] + constants[12];
-  }
+  ~uf3_bspline_basis3();
+  double constants[16] = {};
+  double eval0(double, double, double);
+  double eval1(double, double, double);
+  double eval2(double, double, double);
+  double eval3(double, double, double);
 
   double memory_usage();
 };

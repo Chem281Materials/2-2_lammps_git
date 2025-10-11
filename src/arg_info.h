@@ -50,7 +50,7 @@ class ArgInfo {
   };
   // clang-format on
   ArgInfo(const std::string &arg, int allowed = COMPUTE | FIX | VARIABLE);
-  virtual ~ArgInfo() = default;
+  virtual ~ArgInfo() {}
 
  public:
   /*! get type of reference

@@ -40,7 +40,7 @@ class DumpCFG : public DumpCustom {
   int convert_string(int, double *) override;
   void write_data(int, double *) override;
 
-  using FnPtrWrite = void (DumpCFG::*)(int, double *);
+  typedef void (DumpCFG::*FnPtrWrite)(int, double *);
   FnPtrWrite write_choice;    // ptr to write data functions
   void write_string(int, double *);
   void write_lines(int, double *);

@@ -13,17 +13,17 @@
 
 #ifdef NPAIR_CLASS
 // clang-format off
-using NPairHalfRespaBinNewtoffOmp = NPairRespaBinOmp<0, 0>;
+typedef NPairRespaBinOmp<0, 0> NPairHalfRespaBinNewtoffOmp;
 NPairStyle(half/respa/bin/newtoff,
            NPairHalfRespaBinNewtoffOmp,
            NP_HALF | NP_RESPA | NP_BIN | NP_OMP | NP_NEWTOFF | NP_ORTHO | NP_TRI);
 
-using NPairHalfRespaBinNewtonOmp = NPairRespaBinOmp<1, 0>;
+typedef NPairRespaBinOmp<1, 0> NPairHalfRespaBinNewtonOmp;
 NPairStyle(half/respa/bin/newton/omp,
            NPairHalfRespaBinNewtonOmp,
            NP_HALF | NP_RESPA | NP_BIN | NP_OMP | NP_NEWTON | NP_ORTHO);
 
-using NPairHalfRespaBinNewtonTriOmp = NPairRespaBinOmp<1, 1>;
+typedef NPairRespaBinOmp<1, 1> NPairHalfRespaBinNewtonTriOmp;
 NPairStyle(half/respa/bin/newton/tri/omp,
            NPairHalfRespaBinNewtonTriOmp,
            NP_HALF | NP_RESPA | NP_BIN | NP_OMP | NP_NEWTON | NP_TRI);

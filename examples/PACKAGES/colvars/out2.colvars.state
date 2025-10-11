@@ -1,17 +1,17 @@
 configuration {
   step          300
   dt 2.000000e+00
-  version 2025-04-30
+  version 2024-06-04
 }
 
 colvar {
   name one
-  x       9.9531639398115
+  x       9.9531592295885
 }
 
 colvar {
   name two
-  x       9.7931874161821
+  x       9.7931889789213
 }
 
 restraint {

@@ -13,8 +13,7 @@
 ------------------------------------------------------------------------- */
 
 /* ----------------------------------------------------------------------
-   Contributing authors: Christian Trott (SNL), Stan Moore (SNL),
-    Evan Weinberg (NVIDIA)
+   Contributing authors: Christian Trott (SNL), Stan Moore (SNL)
 ------------------------------------------------------------------------- */
 
 #include "sna_kokkos.h"
@@ -36,7 +35,7 @@ SNAKokkos<DeviceType, real_type, vector_length>::SNAKokkos(const CopyClass& copy
   : twojmax(copy.twojmax), d_coeffelem(copy.d_coeffelem), rmin0(copy.rmin0),
     rfac0(copy.rfac0), switch_flag(copy.switchflag), switch_inner_flag(copy.switchinnerflag),
     chem_flag(copy.chemflag), bnorm_flag(copy.bnormflag), wselfall_flag(copy.wselfallflag),
-    quadratic_flag(copy.quadraticflag), bzero_flag(copy.bzeroflag), legacy_on_gpu(copy.legacy_on_gpu)
+    quadratic_flag(copy.quadraticflag), bzero_flag(copy.bzeroflag)
 {
   wself = static_cast<real_type>(1.0);
 
@@ -288,15 +287,13 @@ void SNAKokkos<DeviceType, real_type, vector_length>::init()
 
 template<class DeviceType, typename real_type, int vector_length>
 inline
-void SNAKokkos<DeviceType, real_type, vector_length>::grow_rij(int newnatom, int newnmax, int padding_factor)
+void SNAKokkos<DeviceType, real_type, vector_length>::grow_rij(int newnatom, int newnmax)
 {
   if (newnatom <= natom && newnmax <= nmax) return;
   natom = newnatom;
-
   // Create padded structures
-  const int natom_div = (natom + (vector_length * padding_factor) - 1) / (vector_length * padding_factor);
-  natom_pad = natom_div * vector_length * padding_factor;
-
+  const int natom_div = (natom + vector_length - 1) / vector_length;
+  natom_pad = natom_div * vector_length;
   nmax = newnmax;
 
   MemKK::realloc_kokkos(rij,"sna:rij",natom_pad,nmax,3);
@@ -318,7 +315,7 @@ void SNAKokkos<DeviceType, real_type, vector_length>::grow_rij(int newnatom, int
   MemKK::realloc_kokkos(ylist_re,"sna:ylist_re", natom_pad, nelements, idxu_half_max);
   MemKK::realloc_kokkos(ylist_im,"sna:ylist_im", natom_pad, nelements, idxu_half_max);
 
-  if (!host_flag && !legacy_on_gpu) {
+  if constexpr (!host_flag) {
     MemKK::realloc_kokkos(a_gpu,"sna:a_gpu",natom_pad,nmax);
     MemKK::realloc_kokkos(b_gpu,"sna:b_gpu",natom_pad,nmax);
     MemKK::realloc_kokkos(da_gpu,"sna:da_gpu",natom_pad,nmax,3);
@@ -340,6 +337,7 @@ void SNAKokkos<DeviceType, real_type, vector_length>::grow_rij(int newnatom, int
 /* ----------------------------------------------------------------------
  * GPU routines
  * ----------------------------------------------------------------------*/
+
 
 /* ----------------------------------------------------------------------
    Precompute the Cayley-Klein parameters and the derivatives thereof.
@@ -468,10 +466,8 @@ void SNAKokkos<DeviceType, real_type, vector_length>::pre_ui(const int& iatom, c
 // Version of the code that exposes additional parallelism by threading over `j_bend` values
 
 template<class DeviceType, typename real_type, int vector_length>
-template<bool chemsnap, int ui_batch>
 KOKKOS_INLINE_FUNCTION
-void SNAKokkos<DeviceType, real_type, vector_length>::compute_ui_small(const typename Kokkos::TeamPolicy<DeviceType>::member_type& team,
-  const int iatom_mod, const int j_bend, const int first_jnbor, const int ninside, const int iatom_div) const
+void SNAKokkos<DeviceType, real_type, vector_length>::compute_ui_small(const typename Kokkos::TeamPolicy<DeviceType>::member_type& team, const int iatom_mod, const int j_bend, const int jnbor, const int iatom_div) const
 {
   const int iatom = iatom_mod + vector_length * iatom_div;
   // get shared memory offset
@@ -479,52 +475,30 @@ void SNAKokkos<DeviceType, real_type, vector_length>::compute_ui_small(const typ
   const int tile_size = vector_length * (twojmax + 1);
 
   const int team_rank = team.team_rank();
-  const int scratch_shift = ui_batch * team_rank * tile_size;
+  const int scratch_shift = team_rank * tile_size;
 
   // extract and wrap
-  const MultiWignerWrapper<real_type, vector_length, ui_batch> ulist_wrapper((complex*)team.team_shmem().get_shmem(ui_batch * team.team_size() * tile_size * sizeof(complex), 0) + scratch_shift, iatom_mod);
+  const WignerWrapper<real_type, vector_length> ulist_wrapper((complex*)team.team_shmem().get_shmem(team.team_size() * tile_size * sizeof(complex), 0) + scratch_shift, iatom_mod);
 
   // load parameters
-  Kokkos::Array<complex, ui_batch> a, b;
-  Kokkos::Array<real_type, ui_batch> sfac;
-  Kokkos::Array<int, ui_batch> jelem;
+  const complex a = a_gpu(iatom, jnbor);
+  const complex b = b_gpu(iatom, jnbor);
+  const real_type sfac = sfac_gpu(iatom, jnbor, 0);
 
-  // Initialize u00 to 1.0 for all legal neighbors
-  Kokkos::Array<complex, ui_batch> u00;
-
-  register_loop<ui_batch>([&] (int n) -> void {
-    if ((first_jnbor + n) >= ninside) {
-      a[n] = complex::zero();
-      b[n] = complex::zero();
-      sfac[n] = 0;
-      jelem[n] = 0;
-      u00[n] = complex::zero();
-    } else {
-      a[n] = a_gpu(iatom, first_jnbor + n);
-      b[n] = b_gpu(iatom, first_jnbor + n);
-      sfac[n] = sfac_gpu(iatom, first_jnbor + n, 0);
-      jelem[n] = element(iatom, first_jnbor + n);
-      u00[n] = complex::one();
-    }
-  });
-
-  // Initialize ulist_wrapper; level 0 is just 1.
-  ulist_wrapper.set(0, u00);
+  const int jelem = element(iatom, jnbor);
 
   // we need to "choose" when to bend
   // this for loop is here for context --- we expose additional
   // parallelism over this loop instead
   //for (int j_bend = 0; j_bend <= twojmax; j_bend++) {
-  evaluate_ui_jbend<chemsnap, ui_batch>(ulist_wrapper, a, b, sfac, jelem, iatom, j_bend);
+  evaluate_ui_jbend(ulist_wrapper, a, b, sfac, jelem, iatom, j_bend);
 }
 
 // Version of the code that loops over all `j_bend` values which reduces integer arithmetic
 // and some amount of load imbalance, at the expense of reducing parallelism
 template<class DeviceType, typename real_type, int vector_length>
-template<bool chemsnap, int ui_batch>
 KOKKOS_INLINE_FUNCTION
-void SNAKokkos<DeviceType, real_type, vector_length>::compute_ui_large(const typename Kokkos::TeamPolicy<DeviceType>::member_type& team,
-  const int iatom_mod, const int first_jnbor, const int ninside, const int iatom_div) const
+void SNAKokkos<DeviceType, real_type, vector_length>::compute_ui_large(const typename Kokkos::TeamPolicy<DeviceType>::member_type& team, const int iatom_mod, const int jnbor, const int iatom_div) const
 {
   const int iatom = iatom_mod + vector_length * iatom_div;
   // get shared memory offset
@@ -532,63 +506,32 @@ void SNAKokkos<DeviceType, real_type, vector_length>::compute_ui_large(const typ
   const int tile_size = vector_length * (twojmax + 1);
 
   const int team_rank = team.team_rank();
-  const int scratch_shift = ui_batch * team_rank * tile_size;
+  const int scratch_shift = team_rank * tile_size;
 
   // extract and wrap
-  const MultiWignerWrapper<real_type, vector_length, ui_batch> ulist_wrapper((complex*)team.team_shmem().get_shmem(ui_batch * team.team_size() * tile_size * sizeof(complex), 0) + scratch_shift, iatom_mod);
+  const WignerWrapper<real_type, vector_length> ulist_wrapper((complex*)team.team_shmem().get_shmem(team.team_size() * tile_size * sizeof(complex), 0) + scratch_shift, iatom_mod);
 
   // load parameters
-  Kokkos::Array<complex, ui_batch> a, b;
-  Kokkos::Array<real_type, ui_batch> sfac;
-  Kokkos::Array<int, ui_batch> jelem;
+  const complex a = a_gpu(iatom, jnbor);
+  const complex b = b_gpu(iatom, jnbor);
+  const real_type sfac = sfac_gpu(iatom, jnbor, 0);
 
-  register_loop<ui_batch>([&] (int n) -> void {
-    if ((first_jnbor + n) >= ninside) {
-      a[n] = complex::zero();
-      b[n] = complex::zero();
-      sfac[n] = 0;
-      jelem[n] = 0;
-    } else {
-      a[n] = a_gpu(iatom, first_jnbor + n);
-      b[n] = b_gpu(iatom, first_jnbor + n);
-      sfac[n] = sfac_gpu(iatom, first_jnbor + n, 0);
-      jelem[n] = element(iatom, first_jnbor + n);
-    }
-  });
+  const int jelem = element(iatom, jnbor);
 
   // we need to "choose" when to bend
   #ifdef LMP_KK_DEVICE_COMPILE
   #pragma unroll
   #endif
   for (int j_bend = 0; j_bend <= twojmax; j_bend++) {
-    // Initialize u00 to 1.0 for all legal neighbors
-    Kokkos::Array<complex, ui_batch> u00;
-
-    register_loop<ui_batch>([&] (int n) -> void {
-      if ((first_jnbor + n) >= ninside) {
-        u00[n] = complex::zero();
-      } else {
-        u00[n] = complex::one();
-      }
-    });
-
-    // Initialize ulist_wrapper; level 0 is just 1.
-    ulist_wrapper.set(0, u00);
-
-    evaluate_ui_jbend<chemsnap, ui_batch>(ulist_wrapper, a, b, sfac, jelem, iatom, j_bend);
+    evaluate_ui_jbend(ulist_wrapper, a, b, sfac, jelem, iatom, j_bend);
   }
 }
 
 // Core "evaluation" kernel that gets reused in `compute_ui_small` and `compute_ui_large`
 template<class DeviceType, typename real_type, int vector_length>
-template<bool chemsnap, int ui_batch>
 KOKKOS_FORCEINLINE_FUNCTION
-void SNAKokkos<DeviceType, real_type, vector_length>::evaluate_ui_jbend(
-          const MultiWignerWrapper<real_type, vector_length, ui_batch>& ulist_wrapper,
-          const Kokkos::Array<complex, ui_batch>& a,
-          const Kokkos::Array<complex, ui_batch>& b,
-          const Kokkos::Array<real_type, ui_batch>& sfac,
-          const Kokkos::Array<int, ui_batch>& jelem,
+void SNAKokkos<DeviceType, real_type, vector_length>::evaluate_ui_jbend(const WignerWrapper<real_type, vector_length>& ulist_wrapper,
+          const complex& a, const complex& b, const real_type& sfac, const int& jelem,
           const int& iatom, const int& j_bend) const
 {
   // utot(j,ma,mb) = 0 for all j,ma,ma
@@ -597,34 +540,26 @@ void SNAKokkos<DeviceType, real_type, vector_length>::evaluate_ui_jbend(
   //   compute r0 = (x,y,z,z0)
   //   utot(j,ma,mb) += u(r0;j,ma,mb) for all j,ma,mb
 
-  // This routine assumes makes two assumptions about `ulist_wrapper`:
-  // 1. It has been pre-initialized to 1 for all legal `ui_batch` (atom, neighbor) pairs,
-  //    where 1 corresponds to the value of u^0_{0,0}, which is independent of `a` and `b`.
-  // 2. It has been pre-initialized to 0 for any components that don't correspond to a
-  //    "real" (atom, neighbor) pair. This can happen if the number of neighbors of the
-  //    atom `iatom` isn't divided evenly by `ui_batch`. By initializing the corresponding
-  //    components of `ui_batch` to zero, we guarantee that all subsequent u^j_{m,m'} values
-  //    are also zero and as such there are no spurious contributions to `ulisttot`.
+  // level 0 is just 1.
+  ulist_wrapper.set(0, complex::one());
 
   // j from before the bend, don't store, mb == 0
   for (int j = 1; j <= j_bend; j++) {
 
     constexpr int mb = 0; // intentional for readability, compiler should optimize this out
 
-    Kokkos::Array<complex, ui_batch> ulist_accum;
+    complex ulist_accum = complex::zero();
 
     int ma;
     for (ma = 0; ma < j; ma++) {
 
       // grab the cached value
-      const Kokkos::Array<complex, ui_batch> ulist_prev = ulist_wrapper.get(ma);
+      const complex ulist_prev = ulist_wrapper.get(ma);
 
       // ulist_accum += rootpq * a.conj() * ulist_prev;
       real_type rootpq = rootpqarray(j - ma, j - mb);
-      register_loop<ui_batch>([&] (int n) -> void {
-        ulist_accum[n].re += rootpq * (a[n].re * ulist_prev[n].re + a[n].im * ulist_prev[n].im);
-        ulist_accum[n].im += rootpq * (a[n].re * ulist_prev[n].im - a[n].im * ulist_prev[n].re);
-      });
+      ulist_accum.re += rootpq * (a.re * ulist_prev.re + a.im * ulist_prev.im);
+      ulist_accum.im += rootpq * (a.re * ulist_prev.im - a.im * ulist_prev.re);
 
       // store ulist_accum, we atomic accumulate values after the bend, so no atomic add here
       ulist_wrapper.set(ma, ulist_accum);
@@ -632,10 +567,8 @@ void SNAKokkos<DeviceType, real_type, vector_length>::evaluate_ui_jbend(
       // next value
       // ulist_accum = -rootpq * b.conj() * ulist_prev;
       rootpq = rootpqarray(ma + 1, j - mb);
-      register_loop<ui_batch>([&] (int n) -> void {
-        ulist_accum[n].re = -rootpq * (b[n].re * ulist_prev[n].re + b[n].im * ulist_prev[n].im);
-        ulist_accum[n].im = -rootpq * (b[n].re * ulist_prev[n].im - b[n].im * ulist_prev[n].re);
-      });
+      ulist_accum.re = -rootpq * (b.re * ulist_prev.re + b.im * ulist_prev.im);
+      ulist_accum.im = -rootpq * (b.re * ulist_prev.im - b.im * ulist_prev.re);
 
     }
 
@@ -651,39 +584,22 @@ void SNAKokkos<DeviceType, real_type, vector_length>::evaluate_ui_jbend(
 
     const int jjup = idxu_half_block[j-1] + (mb - 1) * j;
 
-    Kokkos::Array<complex, ui_batch> ulist_accum;
+    complex ulist_accum = complex::zero();
 
     int ma;
     for (ma = 0; ma < j; ma++) {
 
       // grab the cached value
-      const Kokkos::Array<complex, ui_batch> ulist_prev = ulist_wrapper.get(ma);
+      const complex ulist_prev = ulist_wrapper.get(ma);
 
       // atomic add the previous level here
-      if constexpr (chemsnap) {
-        // because there are different ulisttot elements as a function of jelem,
-        // we don't do anything fancy
-        register_loop<ui_batch>([&] (int n) -> void {
-          Kokkos::atomic_add(&(ulisttot_re(iatom, jelem[n], jjup + ma)), ulist_prev[n].re * sfac[n]);
-          Kokkos::atomic_add(&(ulisttot_im(iatom, jelem[n], jjup + ma)), ulist_prev[n].im * sfac[n]);
-        });
-      } else {
-        complex ulisttot_batch;
-        register_loop<ui_batch>([&] (int n) -> void {
-          ulisttot_batch.re += ulist_prev[n].re * sfac[n];
-          ulisttot_batch.im += ulist_prev[n].im * sfac[n];
-        });
-        Kokkos::atomic_add(&(ulisttot_re(iatom, 0, jjup + ma)), ulisttot_batch.re);
-        Kokkos::atomic_add(&(ulisttot_im(iatom, 0, jjup + ma)), ulisttot_batch.im);
-      }
+      Kokkos::atomic_add(&(ulisttot_re(iatom, jelem, jjup + ma)), ulist_prev.re * sfac);
+      Kokkos::atomic_add(&(ulisttot_im(iatom, jelem, jjup + ma)), ulist_prev.im * sfac);
 
       // ulist_accum += rootpq * b * ulist_prev;
       real_type rootpq = rootpqarray(j - ma, mb);
-      register_loop<ui_batch>([&] (int n) -> void {
-        ulist_accum[n].re += rootpq * (b[n].re * ulist_prev[n].re - b[n].im * ulist_prev[n].im);
-        ulist_accum[n].im += rootpq * (b[n].re * ulist_prev[n].im + b[n].im * ulist_prev[n].re);
-      });
-
+      ulist_accum.re += rootpq * (b.re * ulist_prev.re - b.im * ulist_prev.im);
+      ulist_accum.im += rootpq * (b.re * ulist_prev.im + b.im * ulist_prev.re);
 
       // store ulist_accum
       ulist_wrapper.set(ma, ulist_accum);
@@ -691,10 +607,8 @@ void SNAKokkos<DeviceType, real_type, vector_length>::evaluate_ui_jbend(
       // next value
       // ulist_accum = rootpq * a * ulist_prev;
       rootpq = rootpqarray(ma + 1, mb);
-      register_loop<ui_batch>([&] (int n) -> void {
-        ulist_accum[n].re = rootpq * (a[n].re * ulist_prev[n].re - a[n].im * ulist_prev[n].im);
-        ulist_accum[n].im = rootpq * (a[n].re * ulist_prev[n].im + a[n].im * ulist_prev[n].re);
-      });
+      ulist_accum.re = rootpq * (a.re * ulist_prev.re - a.im * ulist_prev.im);
+      ulist_accum.im = rootpq * (a.re * ulist_prev.im + a.im * ulist_prev.re);
     }
 
     ulist_wrapper.set(ma, ulist_accum);
@@ -705,25 +619,11 @@ void SNAKokkos<DeviceType, real_type, vector_length>::evaluate_ui_jbend(
   const int jjup = idxu_half_block[j-1] + (mb - 1) * j;
 
   for (int ma = 0; ma < j; ma++) {
-    const Kokkos::Array<complex, ui_batch> ulist_prev = ulist_wrapper.get(ma);
+    const complex ulist_prev = ulist_wrapper.get(ma);
 
     // atomic add the previous level here
-    if constexpr (chemsnap) {
-      // because there are different ulisttot elements as a function of jelem,
-      // we don't do anything fancy
-      register_loop<ui_batch>([&] (int n) -> void {
-        Kokkos::atomic_add(&(ulisttot_re(iatom, jelem[n], jjup + ma)), ulist_prev[n].re * sfac[n]);
-        Kokkos::atomic_add(&(ulisttot_im(iatom, jelem[n], jjup + ma)), ulist_prev[n].im * sfac[n]);
-      });
-    } else {
-      complex ulisttot_batch;
-      register_loop<ui_batch>([&] (int n) -> void {
-        ulisttot_batch.re += ulist_prev[n].re * sfac[n];
-        ulisttot_batch.im += ulist_prev[n].im * sfac[n];
-      });
-      Kokkos::atomic_add(&(ulisttot_re(iatom, 0, jjup + ma)), ulisttot_batch.re);
-      Kokkos::atomic_add(&(ulisttot_im(iatom, 0, jjup + ma)), ulisttot_batch.im);
-    }
+    Kokkos::atomic_add(&(ulisttot_re(iatom, jelem, jjup + ma)), ulist_prev.re * sfac);
+    Kokkos::atomic_add(&(ulisttot_im(iatom, jelem, jjup + ma)), ulist_prev.im * sfac);
   }
 }
 
@@ -894,7 +794,7 @@ void SNAKokkos<DeviceType, real_type, vector_length>::transform_ui(const int& ia
 ------------------------------------------------------------------------- */
 
 template<class DeviceType, typename real_type, int vector_length>
-template <bool chemsnap, int yi_batch> KOKKOS_INLINE_FUNCTION
+template <bool chemsnap> KOKKOS_INLINE_FUNCTION
 void SNAKokkos<DeviceType, real_type, vector_length>::compute_zi(const int& iatom, const int& jjz) const
 {
   int j1, j2, j, ma1min, ma2max, mb1min, mb2max, na, nb, idxcg;
@@ -906,20 +806,12 @@ void SNAKokkos<DeviceType, real_type, vector_length>::compute_zi(const int& iato
     int idouble = 0;
     for (int elem1 = 0; elem1 < nelements; elem1++) {
       for (int elem2 = 0; elem2 < nelements; elem2++) {
-        auto zval = evaluate_zi<yi_batch>(j1, j2, j, ma1min, ma2max, mb1min, mb2max, na, nb, iatom, elem1, elem2, cgblock);
-
-        register_loop<yi_batch>([&] (int n) -> void {
-          zlist(iatom + n * vector_length, idouble, jjz) = zval[n];
-        });
-
+        zlist(iatom, idouble, jjz) = evaluate_zi(j1, j2, j, ma1min, ma2max, mb1min, mb2max, na, nb, iatom, elem1, elem2, cgblock);
         idouble++;
       } // end loop over elem2
     } // end loop over elem1
   } else {
-    auto zval = evaluate_zi<yi_batch>(j1, j2, j, ma1min, ma2max, mb1min, mb2max, na, nb, iatom, 0, 0, cgblock);
-    register_loop<yi_batch>([&] (int n) -> void {
-      zlist(iatom + n * vector_length, 0, jjz) = zval[n];
-    });
+    zlist(iatom, 0, jjz) = evaluate_zi(j1, j2, j, ma1min, ma2max, mb1min, mb2max, na, nb, iatom, 0, 0, cgblock);
   }
 }
 
@@ -929,11 +821,11 @@ void SNAKokkos<DeviceType, real_type, vector_length>::compute_zi(const int& iato
 ------------------------------------------------------------------------- */
 
 template<class DeviceType, typename real_type, int vector_length>
-template <int yi_batch> KOKKOS_FORCEINLINE_FUNCTION
-auto SNAKokkos<DeviceType, real_type, vector_length>::evaluate_zi(const int& j1, const int& j2, const int& j,
+KOKKOS_FORCEINLINE_FUNCTION
+typename SNAKokkos<DeviceType, real_type, vector_length>::complex SNAKokkos<DeviceType, real_type, vector_length>::evaluate_zi(const int& j1, const int& j2, const int& j,
         const int& ma1min, const int& ma2max, const int& mb1min, const int& mb2max, const int& na, const int& nb,
         const int& iatom, const int& elem1, const int& elem2, const real_type* cgblock) const {
-  Kokkos::Array<complex, yi_batch> zval;
+  complex ztmp = complex::zero();
 
   int jju1 = idxu_block[j1] + (j1+1)*mb1min;
   int jju2 = idxu_block[j2] + (j2+1)*mb2max;
@@ -951,14 +843,12 @@ auto SNAKokkos<DeviceType, real_type, vector_length>::evaluate_zi(const int& j1,
     #pragma unroll
     #endif
     for (int ia = 0; ia < na; ia++) {
+      const complex utot1 = ulisttot(iatom, elem1, jju1+ma1);
+      const complex utot2 = ulisttot(iatom, elem2, jju2+ma2);
       const real_type cgcoeff_a = cgblock[icga];
       const real_type cgcoeff_b = cgblock[icgb];
-      register_loop<yi_batch>([&] (int n) -> void {
-        const complex utot1 = ulisttot(iatom + n * vector_length, elem1, jju1+ma1);
-        const complex utot2 = ulisttot(iatom + n * vector_length, elem2, jju2+ma2);
-        zval[n].re += cgcoeff_a * cgcoeff_b * (utot1.re * utot2.re - utot1.im * utot2.im);
-        zval[n].im += cgcoeff_a * cgcoeff_b * (utot1.re * utot2.im + utot1.im * utot2.re);
-      });
+      ztmp.re += cgcoeff_a * cgcoeff_b * (utot1.re * utot2.re - utot1.im * utot2.im);
+      ztmp.im += cgcoeff_a * cgcoeff_b * (utot1.re * utot2.im + utot1.im * utot2.re);
       ma1++;
       ma2--;
       icga += j2;
@@ -971,13 +861,11 @@ auto SNAKokkos<DeviceType, real_type, vector_length>::evaluate_zi(const int& j1,
 
   if (bnorm_flag) {
     const real_type scale = static_cast<real_type>(1) / static_cast<real_type>(j + 1);
-    register_loop<yi_batch>([&] (int n) -> void {
-      zval[n].re *= scale;
-      zval[n].im *= scale;
-    });
+    ztmp.re *= scale;
+    ztmp.im *= scale;
   }
 
-  return zval;
+  return ztmp;
 }
 
 /* ----------------------------------------------------------------------
@@ -987,7 +875,7 @@ auto SNAKokkos<DeviceType, real_type, vector_length>::evaluate_zi(const int& j1,
 ------------------------------------------------------------------------- */
 
 template<class DeviceType, typename real_type, int vector_length>
-template <bool chemsnap, int yi_batch> KOKKOS_INLINE_FUNCTION
+template <bool chemsnap> KOKKOS_INLINE_FUNCTION
 void SNAKokkos<DeviceType, real_type, vector_length>::compute_bi(const int& iatom, const int& jjb) const
 {
   // for j1 = 0,...,twojmax
@@ -1011,19 +899,13 @@ void SNAKokkos<DeviceType, real_type, vector_length>::compute_bi(const int& iato
     for (int elem1 = 0; elem1 < nelements; elem1++) {
       for (int elem2 = 0; elem2 < nelements; elem2++) {
         for (int elem3 = 0; elem3 < nelements; elem3++) {
-          Kokkos::Array<real_type, yi_batch> bval = evaluate_bi<yi_batch>(j, jjz, jju, iatom, elem1, elem2, elem3);
-          register_loop<yi_batch>([&] (int n) -> void {
-            blist(iatom + n * vector_length, itriple, jjb) = bval[n];
-          });
+          blist(iatom, itriple, jjb) = evaluate_bi(j, jjz, jju, iatom, elem1, elem2, elem3);
           itriple++;
         } // end loop over elem3
       } // end loop over elem2
     } // end loop over elem1
   } else {
-    Kokkos::Array<real_type, yi_batch> bval = evaluate_bi<yi_batch>(j, jjz, jju, iatom, 0, 0, 0);
-    register_loop<yi_batch>([&] (int n) -> void {
-      blist(iatom + n * vector_length, 0, jjb) = bval[n];
-    });
+    blist(iatom, 0, jjb) = evaluate_bi(j, jjz, jju, iatom, 0, 0, 0);
   }
 }
 
@@ -1033,8 +915,8 @@ void SNAKokkos<DeviceType, real_type, vector_length>::compute_bi(const int& iato
 ------------------------------------------------------------------------- */
 
 template<class DeviceType, typename real_type, int vector_length>
-template <int yi_batch> KOKKOS_INLINE_FUNCTION
-auto SNAKokkos<DeviceType, real_type, vector_length>::evaluate_bi(const int& j, const int& jjz, const int& jju, const int& iatom, const int& elem1, const int& elem2, const int& elem3) const
+KOKKOS_INLINE_FUNCTION
+real_type SNAKokkos<DeviceType, real_type, vector_length>::evaluate_bi(const int& j, const int& jjz, const int& jju, const int& iatom, const int& elem1, const int& elem2, const int& elem3) const
 {
   // this computes the:
   //        b(j1,j2,j) = 0
@@ -1045,74 +927,57 @@ auto SNAKokkos<DeviceType, real_type, vector_length>::evaluate_bi(const int& j, 
   // portion
 
   const int idouble = elem1 * nelements + elem2;
-  Kokkos::Array<real_type, yi_batch> bval;
-  register_loop<yi_batch>([&] (int n) -> void {
-    bval[n] = 0;
-  });
+  real_type sumzu = 0.0;
+  real_type sumzu_temp = 0.0;
 
   for (int mb = 0; 2*mb < j; mb++) {
-    int jju_index = jju + mb * (j + 1);
-    int jjz_index = jjz + mb * (j + 1);
     for (int ma = 0; ma <= j; ma++) {
-      register_loop<yi_batch>([&] (int n) -> void {
-        const complex utot = ulisttot(iatom + n * vector_length, elem3, jju_index);
-        const complex zloc = zlist(iatom + n * vector_length, idouble, jjz_index);
-        bval[n] += utot.re * zloc.re;
-        bval[n] += utot.im * zloc.im;
-      });
-      jju_index++;
-      jjz_index++;
+      const int jju_index = jju+mb*(j+1)+ma;
+      const int jjz_index = jjz+mb*(j+1)+ma;
+      if (2*mb == j) return 0; // I think we can remove this?
+      const complex utot = ulisttot(iatom, elem3, jju_index);
+      const complex zloc = zlist(iatom, idouble, jjz_index);
+      sumzu_temp += utot.re * zloc.re + utot.im * zloc.im;
     }
   }
+  sumzu += sumzu_temp;
 
   // For j even, special treatment for middle column
-  if (j % 2 == 0) {
-    Kokkos::Array<real_type, yi_batch> btmp;
-    register_loop<yi_batch>([&] (int n) -> void {
-      btmp[n] = 0;
-    });
+  if (j%2 == 0) {
+    sumzu_temp = 0.;
 
-    const int mb = j / 2;
-    int jju_index = jju + mb * (j + 1);
-    int jjz_index = jjz + mb * (j + 1);
+    const int mb = j/2;
     for (int ma = 0; ma < mb; ma++) {
-      register_loop<yi_batch>([&] (int n) -> void {
-        const complex utot = ulisttot(iatom + n * vector_length, elem3, jju_index);
-        const complex zloc = zlist(iatom + n * vector_length, idouble, jjz_index);
-        btmp[n] += utot.re * zloc.re;
-        btmp[n] += utot.im * zloc.im;
-      });
-      jju_index++;
-      jjz_index++;
+      const int jju_index = jju+(mb-1)*(j+1)+(j+1)+ma;
+      const int jjz_index = jjz+(mb-1)*(j+1)+(j+1)+ma;
+
+      const complex utot = ulisttot(iatom, elem3, jju_index);
+      const complex zloc = zlist(iatom, idouble, jjz_index);
+      sumzu_temp += utot.re * zloc.re + utot.im * zloc.im;
+
     }
+    sumzu += sumzu_temp;
 
-    register_loop<yi_batch>([&] (int n) -> void {
-      bval[n] += btmp[n];
-    });
+    const int ma = mb;
+    const int jju_index = jju+(mb-1)*(j+1)+(j+1)+ma;
+    const int jjz_index = jjz+(mb-1)*(j+1)+(j+1)+ma;
 
-    // const int ma = mb;
-    // const int jju_index = jju+(mb-1)*(j+1)+(j+1)+ma;
-    // const int jjz_index = jjz+(mb-1)*(j+1)+(j+1)+ma;
-    register_loop<yi_batch>([&] (int n) -> void {
-      const complex utot = ulisttot(iatom + n * vector_length, elem3, jju_index);
-      const complex zloc = zlist(iatom + n * vector_length, idouble, jjz_index);
-      bval[n] += static_cast<real_type>(0.5) * (utot.re * zloc.re + utot.im * zloc.im);
-    });
+    const complex utot = ulisttot(iatom, elem3, jju_index);
+    const complex zloc = zlist(iatom, idouble, jjz_index);
+    sumzu += static_cast<real_type>(0.5) * (utot.re * zloc.re + utot.im * zloc.im);
   } // end if jeven
 
-  register_loop<yi_batch>([&] (int n) -> void {
-    bval[n] *= static_cast<real_type>(2.0);
-    if (bzero_flag) {
-      if (!wselfall_flag) {
-        if (elem1 == elem2 && elem1 == elem3) {
-          bval[n] -= bzero[j];
-        }
-      } else {
-        bval[n] -= bzero[j];
+  sumzu *= static_cast<real_type>(2.0);
+  if (bzero_flag) {
+    if (!wselfall_flag) {
+      if (elem1 == elem2 && elem1 == elem3) {
+        sumzu -= bzero[j];
       }
+    } else {
+      sumzu -= bzero[j];
     }
-  });
-  return bval;
+  }
+  return sumzu;
       //} // end loop over j
     //} // end loop over j1, j2
 }
@@ -1193,12 +1058,13 @@ void SNAKokkos<DeviceType, real_type, vector_length>::compute_beta_quadratic(con
   }
 }
 
+
 /* ----------------------------------------------------------------------
    Compute Yi from Ui without storing Zi, looping over zlist indices.
 ------------------------------------------------------------------------- */
 
 template<class DeviceType, typename real_type, int vector_length>
-template <bool chemsnap, bool need_atomics, int yi_batch>
+template <bool chemsnap, bool need_atomics>
 KOKKOS_INLINE_FUNCTION
 void SNAKokkos<DeviceType, real_type, vector_length>::compute_yi(const int& iatom, const int& jjz) const
 {
@@ -1213,7 +1079,7 @@ void SNAKokkos<DeviceType, real_type, vector_length>::compute_yi(const int& iato
     for (int elem1 = 0; elem1 < nelements; elem1++) {
       for (int elem2 = 0; elem2 < nelements; elem2++) {
 
-        const auto zval = evaluate_zi<yi_batch>(j1, j2, j, ma1min, ma2max, mb1min, mb2max, na, nb, iatom, elem1, elem2, cgblock);
+        const complex ztmp = evaluate_zi(j1, j2, j, ma1min, ma2max, mb1min, mb2max, na, nb, iatom, elem1, elem2, cgblock);
 
         // apply to z(j1,j2,j,ma,mb) to unique element of y(j)
         // find right y_list[jju] and beta(iatom,jjb) entries
@@ -1223,33 +1089,29 @@ void SNAKokkos<DeviceType, real_type, vector_length>::compute_yi(const int& iato
         // pick out right beta value
         for (int elem3 = 0; elem3 < nelements; elem3++) {
 
-          const auto betaj = evaluate_beta_scaled<true, yi_batch>(j1, j2, j, iatom, elem1, elem2, elem3);
+          const real_type betaj = evaluate_beta_scaled<true>(j1, j2, j, iatom, elem1, elem2, elem3);
 
-          register_loop<yi_batch>([&] (int n) -> void {
-            if constexpr (need_atomics) {
-              Kokkos::atomic_add(&(ylist_re(iatom + n * vector_length, elem3, jju_half)), betaj[n] * zval[n].re);
-              Kokkos::atomic_add(&(ylist_im(iatom + n * vector_length, elem3, jju_half)), betaj[n] * zval[n].im);
-            } else {
-              ylist_re(iatom + n * vector_length, elem3, jju_half) += betaj[n] * zval[n].re;
-              ylist_im(iatom + n * vector_length, elem3, jju_half) += betaj[n] * zval[n].im;
-            }
-          });
+          if constexpr (need_atomics) {
+            Kokkos::atomic_add(&(ylist_re(iatom, elem3, jju_half)), betaj * ztmp.re);
+            Kokkos::atomic_add(&(ylist_im(iatom, elem3, jju_half)), betaj * ztmp.im);
+          } else {
+            ylist_re(iatom, elem3, jju_half) += betaj * ztmp.re;
+            ylist_im(iatom, elem3, jju_half) += betaj * ztmp.im;
+          }
         } // end loop over elem3
       } // end loop over elem2
     } // end loop over elem1
   } else {
-    const auto zval = evaluate_zi<yi_batch>(j1, j2, j, ma1min, ma2max, mb1min, mb2max, na, nb, iatom, 0, 0, cgblock);
-    const auto betaj = evaluate_beta_scaled<false, yi_batch>(j1, j2, j, iatom, 0, 0, 0);
+    const complex ztmp = evaluate_zi(j1, j2, j, ma1min, ma2max, mb1min, mb2max, na, nb, iatom, 0, 0, cgblock);
+    const real_type betaj = evaluate_beta_scaled<false>(j1, j2, j, iatom, 0, 0, 0);
 
-    register_loop<yi_batch>([&] (int n) -> void {
-      if constexpr (need_atomics) {
-        Kokkos::atomic_add(&(ylist_re(iatom + n * vector_length, 0, jju_half)), betaj[n] * zval[n].re);
-        Kokkos::atomic_add(&(ylist_im(iatom + n * vector_length, 0, jju_half)), betaj[n] * zval[n].im);
-      } else {
-        ylist_re(iatom + n * vector_length, 0, jju_half) += betaj[n] * zval[n].re;
-        ylist_im(iatom + n * vector_length, 0, jju_half) += betaj[n] * zval[n].im;
-      }
-    });
+    if constexpr (need_atomics) {
+      Kokkos::atomic_add(&(ylist_re(iatom, 0, jju_half)), betaj * ztmp.re);
+      Kokkos::atomic_add(&(ylist_im(iatom, 0, jju_half)), betaj * ztmp.im);
+    } else {
+      ylist_re(iatom, 0, jju_half) += betaj * ztmp.re;
+      ylist_im(iatom, 0, jju_half) += betaj * ztmp.im;
+    }
   }
 }
 
@@ -1258,7 +1120,7 @@ void SNAKokkos<DeviceType, real_type, vector_length>::compute_yi(const int& iato
 ------------------------------------------------------------------------- */
 
 template<class DeviceType, typename real_type, int vector_length>
-template <bool chemsnap, bool need_atomics, int yi_batch>
+template <bool chemsnap, bool need_atomics>
 KOKKOS_INLINE_FUNCTION
 void SNAKokkos<DeviceType, real_type, vector_length>::compute_yi_with_zlist(const int& iatom, const int& jjz) const
 {
@@ -1269,11 +1131,7 @@ void SNAKokkos<DeviceType, real_type, vector_length>::compute_yi_with_zlist(cons
     int idouble = 0;
     for (int elem1 = 0; elem1 < nelements; elem1++) {
       for (int elem2 = 0; elem2 < nelements; elem2++) {
-        Kokkos::Array<complex, yi_batch> zval;
-        register_loop<yi_batch>([&] (int n) -> void {
-          zval[n] = zlist(iatom + n * vector_length, idouble, jjz);
-        });
-
+        const complex ztmp = zlist(iatom, idouble, jjz);
         // apply to z(j1,j2,j,ma,mb) to unique element of y(j)
         // find right y_list[jju] and beta(iatom,jjb) entries
         // multiply and divide by j+1 factors
@@ -1281,38 +1139,30 @@ void SNAKokkos<DeviceType, real_type, vector_length>::compute_yi_with_zlist(cons
         // pick out right beta value
         for (int elem3 = 0; elem3 < nelements; elem3++) {
 
-          const auto betaj = evaluate_beta_scaled<true, yi_batch>(j1, j2, j, iatom, elem1, elem2, elem3);
+          const real_type betaj = evaluate_beta_scaled<true>(j1, j2, j, iatom, elem1, elem2, elem3);
 
-          register_loop<yi_batch>([&] (int n) -> void {
-            if constexpr (need_atomics) {
-              Kokkos::atomic_add(&(ylist_re(iatom + n * vector_length, elem3, jju_half)), betaj[n] * zval[n].re);
-              Kokkos::atomic_add(&(ylist_im(iatom + n * vector_length, elem3, jju_half)), betaj[n] * zval[n].im);
-            } else {
-              ylist_re(iatom + n * vector_length, elem3, jju_half) += betaj[n] * zval[n].re;
-              ylist_im(iatom + n * vector_length, elem3, jju_half) += betaj[n] * zval[n].im;
-            }
-          });
+          if constexpr (need_atomics) {
+            Kokkos::atomic_add(&(ylist_re(iatom, elem3, jju_half)), betaj * ztmp.re);
+            Kokkos::atomic_add(&(ylist_im(iatom, elem3, jju_half)), betaj * ztmp.im);
+          } else {
+            ylist_re(iatom, elem3, jju_half) += betaj * ztmp.re;
+            ylist_im(iatom, elem3, jju_half) += betaj * ztmp.im;
+          }
         } // end loop over elem3
         idouble++;
       } // end loop over elem2
     } // end loop over elem1
   } else {
-    Kokkos::Array<complex, yi_batch> zval;
-    register_loop<yi_batch>([&] (int n) -> void {
-      zval[n] = zlist(iatom + n * vector_length, 0, jjz);
-    });
+    const complex ztmp = zlist(iatom, 0, jjz);
+    const real_type betaj = evaluate_beta_scaled<false>(j1, j2, j, iatom, 0, 0, 0);
 
-    const auto betaj = evaluate_beta_scaled<false, yi_batch>(j1, j2, j, iatom, 0, 0, 0);
-
-    register_loop<yi_batch>([&] (int n) -> void {
-      if constexpr (need_atomics) {
-        Kokkos::atomic_add(&(ylist_re(iatom + n * vector_length, 0, jju_half)), betaj[n] * zval[n].re);
-        Kokkos::atomic_add(&(ylist_im(iatom + n * vector_length, 0, jju_half)), betaj[n] * zval[n].im);
-      } else {
-        ylist_re(iatom + n * vector_length, 0, jju_half) += betaj[n] * zval[n].re;
-        ylist_im(iatom + n * vector_length, 0, jju_half) += betaj[n] * zval[n].im;
-      }
-    });
+    if constexpr (need_atomics) {
+      Kokkos::atomic_add(&(ylist_re(iatom, 0, jju_half)), betaj * ztmp.re);
+      Kokkos::atomic_add(&(ylist_im(iatom, 0, jju_half)), betaj * ztmp.im);
+    } else {
+      ylist_re(iatom, 0, jju_half) += betaj * ztmp.re;
+      ylist_im(iatom, 0, jju_half) += betaj * ztmp.im;
+    }
   }
 }
 
@@ -1322,8 +1172,8 @@ void SNAKokkos<DeviceType, real_type, vector_length>::compute_yi_with_zlist(cons
 ------------------------------------------------------------------------- */
 
 template<class DeviceType, typename real_type, int vector_length>
-template <bool chemsnap, int yi_batch> KOKKOS_FORCEINLINE_FUNCTION
-auto SNAKokkos<DeviceType, real_type, vector_length>::evaluate_beta_scaled(const int& j1, const int& j2, const int& j,
+template <bool chemsnap> KOKKOS_FORCEINLINE_FUNCTION
+typename SNAKokkos<DeviceType, real_type, vector_length>::real_type SNAKokkos<DeviceType, real_type, vector_length>::evaluate_beta_scaled(const int& j1, const int& j2, const int& j,
           const int& iatom, const int& elem1, const int& elem2, const int& elem3) const {
 
   int itriple_jjb = 0;
@@ -1361,17 +1211,11 @@ auto SNAKokkos<DeviceType, real_type, vector_length>::evaluate_beta_scaled(const
     }
   }
 
-  Kokkos::Array<real_type, yi_batch> betaj;
-
-  register_loop<yi_batch>([&] (int n) -> void {
-    betaj[n] = factor * d_beta(iatom + n * vector_length, itriple_jjb);
-  });
+  real_type betaj = factor * d_beta(iatom, itriple_jjb);
 
   if (!bnorm_flag && j1 > j) {
     const real_type scale = static_cast<real_type>(j1 + 1) / static_cast<real_type>(j + 1);
-    register_loop<yi_batch>([&] (int n) -> void {
-      betaj[n] *= scale;
-    });
+    betaj *= scale;
   }
 
   return betaj;
@@ -1385,7 +1229,7 @@ auto SNAKokkos<DeviceType, real_type, vector_length>::evaluate_beta_scaled(const
 
 // Version of the code that exposes additional parallelism by threading over `j_bend` values
 template<class DeviceType, typename real_type, int vector_length>
-template<int start, int num_dims>
+template<int dir>
 KOKKOS_INLINE_FUNCTION
 void SNAKokkos<DeviceType, real_type, vector_length>::compute_fused_deidrj_small(const typename Kokkos::TeamPolicy<DeviceType>::member_type& team, const int iatom_mod, const int j_bend, const int jnbor, const int iatom_div) const
 {
@@ -1399,36 +1243,31 @@ void SNAKokkos<DeviceType, real_type, vector_length>::compute_fused_deidrj_small
 
   // extract, wrap shared memory buffer
   WignerWrapper<real_type, vector_length> ulist_wrapper((complex*)team.team_shmem().get_shmem(team.team_size() * tile_size * sizeof(complex), 0) + scratch_shift, iatom_mod);
-  MultiWignerWrapper<real_type, vector_length, num_dims> dulist_wrapper((complex*)team.team_shmem().get_shmem(num_dims * team.team_size() * tile_size * sizeof(complex), 0) + num_dims * scratch_shift, iatom_mod);
+  WignerWrapper<real_type, vector_length> dulist_wrapper((complex*)team.team_shmem().get_shmem(team.team_size() * tile_size * sizeof(complex), 0) + scratch_shift, iatom_mod);
 
   // load parameters
   const complex a = a_gpu(iatom, jnbor);
   const complex b = b_gpu(iatom, jnbor);
+  const complex da = da_gpu(iatom, jnbor, dir);
+  const complex db = db_gpu(iatom, jnbor, dir);
   const real_type sfac = sfac_gpu(iatom, jnbor, 0);
+  const real_type dsfacu = sfac_gpu(iatom, jnbor, dir + 1); // dsfac * u
+
   const int jelem = element(iatom, jnbor);
 
-  Kokkos::Array<complex, num_dims> da, db;
-  Kokkos::Array<real_type, num_dims> dsfacu;
-  register_loop<num_dims>([&] (int d) -> void {
-    da[d] = { da_gpu(iatom, jnbor, start + d) };
-    db[d] = { db_gpu(iatom, jnbor, start + d) };
-    dsfacu[d] = { sfac_gpu(iatom, jnbor, start + d + 1) }; // dsfac * u
-  });
-
   // compute the contribution to dedr_full_sum for one "bend" location
-  const Kokkos::Array<real_type, num_dims> dedr_full_sum = evaluate_duidrj_jbend<num_dims>(ulist_wrapper, a, b, sfac, dulist_wrapper, da, db, dsfacu,
+  const real_type dedr_full_sum = evaluate_duidrj_jbend(ulist_wrapper, a, b, sfac, dulist_wrapper, da, db, dsfacu,
                                                        jelem, iatom, j_bend);
 
   // dedr gets zeroed out at the start of each iteration in compute_cayley_klein
-  register_loop<num_dims>([&] (int d) -> void {
-    Kokkos::atomic_add(&(dedr(iatom, jnbor, start + d)), static_cast<real_type>(2.0) * dedr_full_sum[d]);
-  });
+  Kokkos::atomic_add(&(dedr(iatom, jnbor, dir)), static_cast<real_type>(2.0) * dedr_full_sum);
+
 }
 
 // Version of the code that loops over all `j_bend` values which reduces integer arithmetic
 // and some amount of load imbalance, at the expense of reducing parallelism
 template<class DeviceType, typename real_type, int vector_length>
-template<int start, int num_dims>
+template<int dir>
 KOKKOS_INLINE_FUNCTION
 void SNAKokkos<DeviceType, real_type, vector_length>::compute_fused_deidrj_large(const typename Kokkos::TeamPolicy<DeviceType>::member_type& team, const int iatom_mod, const int jnbor, const int iatom_div) const
 {
@@ -1442,63 +1281,46 @@ void SNAKokkos<DeviceType, real_type, vector_length>::compute_fused_deidrj_large
 
   // extract, wrap shared memory buffer
   WignerWrapper<real_type, vector_length> ulist_wrapper((complex*)team.team_shmem().get_shmem(team.team_size() * tile_size * sizeof(complex), 0) + scratch_shift, iatom_mod);
-  MultiWignerWrapper<real_type, vector_length, num_dims> dulist_wrapper((complex*)team.team_shmem().get_shmem(num_dims * team.team_size() * tile_size * sizeof(complex), 0) + num_dims * scratch_shift, iatom_mod);
+  WignerWrapper<real_type, vector_length> dulist_wrapper((complex*)team.team_shmem().get_shmem(team.team_size() * tile_size * sizeof(complex), 0) + scratch_shift, iatom_mod);
 
   // load parameters
   const complex a = a_gpu(iatom, jnbor);
   const complex b = b_gpu(iatom, jnbor);
+  const complex da = da_gpu(iatom, jnbor, dir);
+  const complex db = db_gpu(iatom, jnbor, dir);
   const real_type sfac = sfac_gpu(iatom, jnbor, 0);
+  const real_type dsfacu = sfac_gpu(iatom, jnbor, dir + 1); // dsfac * u
+
   const int jelem = element(iatom, jnbor);
 
-  Kokkos::Array<complex, num_dims> da, db;
-  Kokkos::Array<real_type, num_dims> dsfacu;
-  register_loop<num_dims>([&] (int d) -> void {
-    da[d] = { da_gpu(iatom, jnbor, start + d) };
-    db[d] = { db_gpu(iatom, jnbor, start + d) };
-    dsfacu[d] = { sfac_gpu(iatom, jnbor, start + d + 1) }; // dsfac * u
-  });
-
   // compute the contributions to dedr_full_sum for all "bend" locations
-  Kokkos::Array<real_type, num_dims> dedr_full_sum;
-  register_loop<num_dims>([&] (int d) -> void {
-    dedr_full_sum[d] = 0;
-  });
-
+  real_type dedr_full_sum = static_cast<real_type>(0);
+  #ifdef LMP_KK_DEVICE_COMPILE
+  #pragma unroll
+  #endif
   for (int j_bend = 0; j_bend <= twojmax; j_bend++) {
-    const Kokkos::Array<real_type, num_dims> accum = evaluate_duidrj_jbend<num_dims>(ulist_wrapper, a, b, sfac, dulist_wrapper, da, db, dsfacu,
-                                          jelem, iatom, j_bend);
-    register_loop<num_dims>([&] (int d) -> void {
-     dedr_full_sum[d] += accum[d];
-    });
+    dedr_full_sum += evaluate_duidrj_jbend(ulist_wrapper, a, b, sfac, dulist_wrapper, da, db, dsfacu,
+                                          jelem, iatom,j_bend);
   }
 
   // there's one thread per atom, neighbor pair, so no need to make this atomic
-  register_loop<num_dims>([&] (int d) -> void {
-    dedr(iatom, jnbor, start + d) = static_cast<real_type>(2.0) * dedr_full_sum[d];
-  });
+  dedr(iatom, jnbor, dir) = static_cast<real_type>(2.0) * dedr_full_sum;
 
 }
 
 // Core "evaluation" kernel that gets reused in `compute_fused_deidrj_small` and
 // `compute_fused_deidrj_large`
 template<class DeviceType, typename real_type, int vector_length>
-template<int num_dims>
-KOKKOS_INLINE_FUNCTION
-auto SNAKokkos<DeviceType, real_type, vector_length>::evaluate_duidrj_jbend(const WignerWrapper<real_type, vector_length>& ulist_wrapper,
-  const complex& a, const complex& b, const real_type& sfac, const MultiWignerWrapper<real_type, vector_length, num_dims>& dulist_wrapper,
-  const Kokkos::Array<complex, num_dims>& da, const Kokkos::Array<complex, num_dims>& db, const Kokkos::Array<real_type, num_dims>& dsfacu,
-  const int& jelem, const int& iatom, const int& j_bend) const {
+KOKKOS_FORCEINLINE_FUNCTION
+typename SNAKokkos<DeviceType, real_type, vector_length>::real_type SNAKokkos<DeviceType, real_type, vector_length>::evaluate_duidrj_jbend(const WignerWrapper<real_type, vector_length>& ulist_wrapper, const complex& a, const complex& b, const real_type& sfac,
+                      const WignerWrapper<real_type, vector_length>& dulist_wrapper, const complex& da, const complex& db, const real_type& dsfacu,
+                      const int& jelem, const int& iatom, const int& j_bend) const {
 
-  Kokkos::Array<real_type, num_dims> dedr_full_sum;
-  register_loop<num_dims>([&] (int d) -> void {
-    dedr_full_sum[d] = 0;
-  });
+  real_type dedr_full_sum = static_cast<real_type>(0);
 
-  // u^0_{0,0} is 1 and du^0_{0,0} is 0 for any values of `a`, `b`, etc.
-  // In contrast to `evaluate_ui_jbend`, each thread only handles one (atom, neighbor) pair
-  // and as such we just initialize `ulist_wrapper` and `dulist_wrapper` here.
+  // level 0 is just 1, 0
   ulist_wrapper.set(0, complex::one());
-  dulist_wrapper.set_all(0, complex::zero());
+  dulist_wrapper.set(0, complex::zero());
 
   // j from before the bend, don't store, mb == 0
   // this is "creeping up the side"
@@ -1507,17 +1329,14 @@ auto SNAKokkos<DeviceType, real_type, vector_length>::evaluate_duidrj_jbend(cons
     constexpr int mb = 0; // intentional for readability, compiler should optimize this out
 
     complex ulist_accum = complex::zero();
-    Kokkos::Array<complex, num_dims> dulist_accum;
-    register_loop<num_dims>([&] (int d) -> void {
-      dulist_accum[d] = complex::zero();
-    });
+    complex dulist_accum = complex::zero();
 
     int ma;
     for (ma = 0; ma < j; ma++) {
 
       // grab the cached value
       const complex ulist_prev = ulist_wrapper.get(ma);
-      const Kokkos::Array<complex, num_dims> dulist_prev = dulist_wrapper.get(ma);
+      const complex dulist_prev = dulist_wrapper.get(ma);
 
       // ulist_accum += rootpq * a.conj() * ulist_prev;
       real_type rootpq = rootpqarray(j - ma, j - mb);
@@ -1525,10 +1344,8 @@ auto SNAKokkos<DeviceType, real_type, vector_length>::evaluate_duidrj_jbend(cons
       ulist_accum.im += rootpq * (a.re * ulist_prev.im - a.im * ulist_prev.re);
 
       // product rule of above
-      register_loop<num_dims>([&] (int d) -> void {
-        dulist_accum[d].re += rootpq * (da[d].re * ulist_prev.re + da[d].im * ulist_prev.im + a.re * dulist_prev[d].re + a.im * dulist_prev[d].im);
-        dulist_accum[d].im += rootpq * (da[d].re * ulist_prev.im - da[d].im * ulist_prev.re + a.re * dulist_prev[d].im - a.im * dulist_prev[d].re);
-      });
+      dulist_accum.re += rootpq * (da.re * ulist_prev.re + da.im * ulist_prev.im + a.re * dulist_prev.re + a.im * dulist_prev.im);
+      dulist_accum.im += rootpq * (da.re * ulist_prev.im - da.im * ulist_prev.re + a.re * dulist_prev.im - a.im * dulist_prev.re);
 
       // store ulist_accum, we atomic accumulate values after the bend, so no atomic add here
       ulist_wrapper.set(ma, ulist_accum);
@@ -1541,10 +1358,9 @@ auto SNAKokkos<DeviceType, real_type, vector_length>::evaluate_duidrj_jbend(cons
       ulist_accum.im = -rootpq * (b.re * ulist_prev.im - b.im * ulist_prev.re);
 
       // product rule of above
-      register_loop<num_dims>([&] (int d) -> void {
-        dulist_accum[d].re = -rootpq * (db[d].re * ulist_prev.re + db[d].im * ulist_prev.im + b.re * dulist_prev[d].re + b.im * dulist_prev[d].im);
-        dulist_accum[d].im = -rootpq * (db[d].re * ulist_prev.im - db[d].im * ulist_prev.re + b.re * dulist_prev[d].im - b.im * dulist_prev[d].re);
-      });
+      dulist_accum.re = -rootpq * (db.re * ulist_prev.re + db.im * ulist_prev.im + b.re * dulist_prev.re + b.im * dulist_prev.im);
+      dulist_accum.im = -rootpq * (db.re * ulist_prev.im - db.im * ulist_prev.re + b.re * dulist_prev.im - b.im * dulist_prev.re);
+
     }
 
     ulist_wrapper.set(ma, ulist_accum);
@@ -1561,20 +1377,18 @@ auto SNAKokkos<DeviceType, real_type, vector_length>::evaluate_duidrj_jbend(cons
     const int jjup = idxu_half_block[j-1] + (mb - 1) * j;
 
     complex ulist_accum = complex::zero();
-    Kokkos::Array<complex, num_dims> dulist_accum;
-    register_loop<num_dims>([&] (int d) -> void {
-      dulist_accum[d] = complex::zero();
-    });
+    complex dulist_accum = complex::zero();
 
     int ma;
     for (ma = 0; ma < j; ma++) {
+
       // grab y_local early
       // this will never be the last element of a row, no need to rescale.
       complex y_local = complex(ylist_re(iatom, jelem, jjup + ma), ylist_im(iatom, jelem, jjup+ma));
 
       // grab the cached value
       const complex ulist_prev = ulist_wrapper.get(ma);
-      const Kokkos::Array<complex, num_dims> dulist_prev = dulist_wrapper.get(ma);
+      const complex dulist_prev = dulist_wrapper.get(ma);
 
       // ulist_accum += rootpq * b * ulist_prev;
       real_type rootpq = rootpqarray(j - ma, mb);
@@ -1582,20 +1396,16 @@ auto SNAKokkos<DeviceType, real_type, vector_length>::evaluate_duidrj_jbend(cons
       ulist_accum.im += rootpq * (b.re * ulist_prev.im + b.im * ulist_prev.re);
 
       // product rule of above
-      register_loop<num_dims>([&] (int d) -> void {
-        dulist_accum[d].re += rootpq * (db[d].re * ulist_prev.re - db[d].im * ulist_prev.im + b.re * dulist_prev[d].re - b.im * dulist_prev[d].im);
-        dulist_accum[d].im += rootpq * (db[d].re * ulist_prev.im + db[d].im * ulist_prev.re + b.re * dulist_prev[d].im + b.im * dulist_prev[d].re);
-      });
+      dulist_accum.re += rootpq * (db.re * ulist_prev.re - db.im * ulist_prev.im + b.re * dulist_prev.re - b.im * dulist_prev.im);
+      dulist_accum.im += rootpq * (db.re * ulist_prev.im + db.im * ulist_prev.re + b.re * dulist_prev.im + b.im * dulist_prev.re);
 
       // store ulist_accum
       ulist_wrapper.set(ma, ulist_accum);
       dulist_wrapper.set(ma, dulist_accum);
 
       // Directly accumulate deidrj into sum_tmp
-      register_loop<num_dims>([&] (int d) -> void {
-        const complex du_prod = (dsfacu[d] * ulist_prev) + (sfac * dulist_prev[d]);
-        dedr_full_sum[d] += du_prod.re * y_local.re + du_prod.im * y_local.im;
-      });
+      const complex du_prod = (dsfacu * ulist_prev) + (sfac * dulist_prev);
+      dedr_full_sum += du_prod.re * y_local.re + du_prod.im * y_local.im;
 
       // next value
       // ulist_accum = rootpq * a * ulist_prev;
@@ -1604,10 +1414,9 @@ auto SNAKokkos<DeviceType, real_type, vector_length>::evaluate_duidrj_jbend(cons
       ulist_accum.im = rootpq * (a.re * ulist_prev.im + a.im * ulist_prev.re);
 
       // product rule of above
-      register_loop<num_dims>([&] (int d) -> void {
-        dulist_accum[d].re = rootpq * (da[d].re * ulist_prev.re - da[d].im * ulist_prev.im + a.re * dulist_prev[d].re - a.im * dulist_prev[d].im);
-        dulist_accum[d].im = rootpq * (da[d].re * ulist_prev.im + da[d].im * ulist_prev.re + a.re * dulist_prev[d].im + a.im * dulist_prev[d].re);
-      });
+      dulist_accum.re = rootpq * (da.re * ulist_prev.re - da.im * ulist_prev.im + a.re * dulist_prev.re - a.im * dulist_prev.im);
+      dulist_accum.im = rootpq * (da.re * ulist_prev.im + da.im * ulist_prev.re + a.re * dulist_prev.im + a.im * dulist_prev.re);
+
     }
 
     ulist_wrapper.set(ma, ulist_accum);
@@ -1629,13 +1438,12 @@ auto SNAKokkos<DeviceType, real_type, vector_length>::evaluate_duidrj_jbend(cons
     }
 
     const complex ulist_prev = ulist_wrapper.get(ma);
-    const Kokkos::Array<complex, num_dims> dulist_prev = dulist_wrapper.get(ma);
+    const complex dulist_prev = dulist_wrapper.get(ma);
 
     // Directly accumulate deidrj into sum_tmp
-    register_loop<num_dims>([&] (int d) -> void {
-      const complex du_prod = (dsfacu[d] * ulist_prev) + (sfac * dulist_prev[d]);
-      dedr_full_sum[d] += du_prod.re * y_local.re + du_prod.im * y_local.im;
-    });
+    const complex du_prod = (dsfacu * ulist_prev) + (sfac * dulist_prev);
+    dedr_full_sum += du_prod.re * y_local.re + du_prod.im * y_local.im;
+
   }
 
   return dedr_full_sum;
@@ -2162,6 +1970,7 @@ void SNAKokkos<DeviceType, real_type, vector_length>::init_rootpqarray()
       h_rootpqarray(p,q) = static_cast<real_type>(sqrt(static_cast<double>(p)/q));
   Kokkos::deep_copy(rootpqarray,h_rootpqarray);
 }
+
 
 /* ---------------------------------------------------------------------- */
 

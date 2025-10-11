@@ -48,15 +48,15 @@ class FixDtResetKokkos : public FixDtReset {
   void operator()(TagFixDtResetRMass, const int&, double&) const;
 
  private:
-  typename AT::t_kkfloat_1d_3 v;
-  typename AT::t_kkacc_1d_3 f;
+  typename AT::t_v_array v;
+  typename AT::t_f_array f;
   typename AT::t_int_1d_randomread mask;
   typename AT::t_int_1d_randomread type;
-  typename AT::t_kkfloat_1d_randomread rmass;
-  typename AT::t_kkfloat_1d_randomread mass;
+  typename ArrayTypes<DeviceType>::t_float_1d_randomread rmass;
+  typename ArrayTypes<DeviceType>::t_float_1d_randomread mass;
 
 
-  Kokkos::DualView<KK_FLOAT*, Kokkos::LayoutRight, DeviceType> k_emax;
+  Kokkos::DualView<double*, Kokkos::LayoutRight, DeviceType> k_emax;
 };
 
 }

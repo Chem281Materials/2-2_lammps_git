@@ -48,7 +48,8 @@ class BondBPMRotational : public BondBPM {
   void damping_forces(int, int, int, double *, double *, double *, double *, double *);
 
   void allocate();
-  void store_data() override;
+  void store_data();
+  double store_bond(int, int, int);
 };
 
 }    // namespace LAMMPS_NS

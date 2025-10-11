@@ -42,7 +42,7 @@ class ComputePropertyAtom : public Compute {
   class AtomVecTri *avec_tri;
   class AtomVecBody *avec_body;
 
-  using FnPtrPack = void (ComputePropertyAtom::*)(int);
+  typedef void (ComputePropertyAtom::*FnPtrPack)(int);
   FnPtrPack *pack_choice;    // ptrs to pack functions
 
   void pack_id(int);
@@ -137,11 +137,6 @@ class ComputePropertyAtom : public Compute {
   void pack_d2name(int);
 
   void pack_atom_style(int);
-
-  void pack_apip_lambda(int);
-  void pack_apip_lambda_input(int);
-  void pack_apip_e_fast(int);
-  void pack_apip_e_precise(int);
 };
 
 }    // namespace LAMMPS_NS

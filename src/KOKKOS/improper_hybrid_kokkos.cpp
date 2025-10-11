@@ -205,7 +205,7 @@ void ImproperHybridKokkos::init_style()
     if (!styles[m]->kokkosable)
       error->all(FLERR,"Must use only Kokkos-enabled improper styles with improper_style hybrid/kk");
 
-    if (styles[m]->execution_space == HostKK)
+    if (styles[m]->execution_space == Host)
       lmp->kokkos->allow_overlap = 0;
   }
 }

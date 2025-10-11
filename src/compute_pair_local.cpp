@@ -143,7 +143,7 @@ void ComputePairLocal::init()
   // this should enable it to always be a copy list (e.g. for granular pstyle)
 
   int neighflags = NeighConst::REQ_OCCASIONAL;
-  auto *pairrequest = neighbor->find_request(force->pair);
+  auto pairrequest = neighbor->find_request(force->pair);
   if (pairrequest && pairrequest->get_size()) neighflags |= NeighConst::REQ_SIZE;
   neighbor->add_request(this, neighflags);
 }
@@ -277,19 +277,22 @@ int ComputePairLocal::compute_pairs(int flag)
         else
           ptr = alocal[m];
 
+        // to make sure dx, dy and dz are always from the lower to the higher id
+        double directionCorrection = itag > jtag ? -1.0 : 1.0;
+
         for (n = 0; n < nvalues; n++) {
           switch (pstyle[n]) {
             case DIST:
               ptr[n] = sqrt(rsq);
               break;
             case DX:
-              ptr[n] = delx;
+              ptr[n] = delx * directionCorrection;
               break;
             case DY:
-              ptr[n] = dely;
+              ptr[n] = dely * directionCorrection;
               break;
             case DZ:
-              ptr[n] = delz;
+              ptr[n] = delz * directionCorrection;
               break;
             case ENG:
               ptr[n] = eng;

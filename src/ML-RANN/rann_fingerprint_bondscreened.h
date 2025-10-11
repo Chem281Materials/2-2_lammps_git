@@ -76,4 +76,4 @@ namespace RANN {
 
 }    // namespace LAMMPS_NS
 
-#endif /* FINGERPRINT_BOND_H */
+#endif /* FINGERPRINT_BOND_H_ */

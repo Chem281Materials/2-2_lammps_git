@@ -34,7 +34,7 @@ enum{ISO,ANISO,TRICLINIC};
 
 static constexpr double TILTMAX = 1.5;
 
-using dbl3_t = struct { double x,y,z; };
+typedef struct { double x,y,z; } dbl3_t;
 
 /* ----------------------------------------------------------------------
    change box size

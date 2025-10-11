@@ -125,7 +125,7 @@ void AtomKokkos::init()
 {
   Atom::init();
 
-  sort_legacy = lmp->kokkos->sort_legacy;
+  sort_classic = lmp->kokkos->sort_classic;
 }
 
 /* ---------------------------------------------------------------------- */
@@ -154,13 +154,7 @@ void AtomKokkos::update_property_atom()
 
 void AtomKokkos::sync(const ExecutionSpace space, unsigned int mask)
 {
-  if ((space == Device || space == HostKK) && lmp->kokkos->auto_sync) {
-
-    // sync HostKK -> Host if needed
-
-    avecKK->sync(Host, mask);
-    for (int n = 0; n < nprop_atom; n++) fix_prop_atom[n]->sync(Host, mask);
-
+  if (space == Device && lmp->kokkos->auto_sync) {
     avecKK->modified(Host, mask);
     for (int n = 0; n < nprop_atom; n++) fix_prop_atom[n]->modified(Host, mask);
   }
@@ -176,7 +170,7 @@ void AtomKokkos::modified(const ExecutionSpace space, unsigned int mask)
   avecKK->modified(space, mask);
   for (int n = 0; n < nprop_atom; n++) fix_prop_atom[n]->modified(space, mask);
 
-  if ((space == Device || space == HostKK) && lmp->kokkos->auto_sync) {
+  if (space == Device && lmp->kokkos->auto_sync) {
     avecKK->sync(Host, mask);
     for (int n = 0; n < nprop_atom; n++) fix_prop_atom[n]->sync(Host, mask);
   }
@@ -184,20 +178,21 @@ void AtomKokkos::modified(const ExecutionSpace space, unsigned int mask)
 
 /* ---------------------------------------------------------------------- */
 
-void AtomKokkos::sync_pinned(const ExecutionSpace space, unsigned int mask, int async_flag)
+void AtomKokkos::sync_overlapping_device(const ExecutionSpace space, unsigned int mask)
 {
-  avecKK->sync_pinned(space, mask, async_flag);
-  for (int n = 0; n < nprop_atom; n++) fix_prop_atom[n]->sync_pinned(space, mask, async_flag);
+  avecKK->sync_overlapping_device(space, mask);
+  for (int n = 0; n < nprop_atom; n++) fix_prop_atom[n]->sync_overlapping_device(space, mask);
 }
 /* ---------------------------------------------------------------------- */
 
 void AtomKokkos::allocate_type_arrays()
 {
   if (avec->mass_type == AtomVec::PER_TYPE) {
-    memoryKK->create_kokkos(k_mass,mass,ntypes + 1,"atom::mass");
+    k_mass = DAT::tdual_float_1d("Mass", ntypes + 1);
+    mass = k_mass.h_view.data();
     mass_setflag = new int[ntypes + 1];
     for (int itype = 1; itype <= ntypes; itype++) mass_setflag[itype] = 0;
-    k_mass.modify_host();
+    k_mass.modify<LMPHostType>();
   }
 }
 
@@ -207,7 +202,7 @@ void AtomKokkos::sort()
 {
   // check if all fixes with atom-based arrays support sort on device
 
-  if (!sort_legacy) {
+  if (!sort_classic) {
     int flag = 1;
     for (int iextra = 0; iextra < atom->nextra_grow; iextra++) {
       auto fix_iextra = modify->fix[atom->extra_grow[iextra]];
@@ -221,18 +216,15 @@ void AtomKokkos::sort()
     if (!flag) {
       if (comm->me == 0) {
         error->warning(FLERR,"Fix with atom-based arrays not compatible with Kokkos sorting on device, "
-                           "switching to legacy host sorting");
+                           "switching to classic host sorting");
       }
-      sort_legacy = true;
+      sort_classic = true;
     }
   }
 
-  if (sort_legacy) {
+  if (sort_classic) {
     sync(Host, ALL_MASK);
-    int prev_auto_sync = lmp->kokkos->auto_sync;
-    lmp->kokkos->auto_sync = 1;
     Atom::sort();
-    lmp->kokkos->auto_sync = prev_auto_sync;
     modified(Host, ALL_MASK);
   } else sort_device();
 }
@@ -264,7 +256,7 @@ void AtomKokkos::sort_device()
   max_bins[1] = nbiny;
   max_bins[2] = nbinz;
 
-  using KeyViewType = DAT::t_kkfloat_1d_3_lr;
+  using KeyViewType = DAT::t_x_array;
   using BinOp = BinOp3DLAMMPS<KeyViewType>;
   BinOp binner(max_bins, bboxlo, bboxhi);
   Kokkos::BinSort<KeyViewType, BinOp> Sorter(d_x, 0, nlocal, binner, false);

@@ -29,7 +29,6 @@
 #include "variable.h"
 
 #include <cstring>
-#include <utility>
 
 using namespace LAMMPS_NS;
 using namespace FixConst;
@@ -133,7 +132,7 @@ FixAveChunk::FixAveChunk(LAMMPS *lmp, int narg, char **arg) :
       val.argindex = argi.get_index1();
       val.id = argi.get_name();
     }
-    values.push_back(std::move(val));
+    values.push_back(val);
     iarg++;
   }
 
@@ -272,7 +271,7 @@ FixAveChunk::FixAveChunk(LAMMPS *lmp, int narg, char **arg) :
         error->all(FLERR, val.iarg, "Fix ave/chunk compute {} does not calculate a per-atom array",
                    val.id);
       if (val.argindex && (val.argindex > val.val.c->size_peratom_cols))
-        error->all(FLERR, val.iarg, "Fix ave/chunk compute {} vector is accessed out-of-range{}",
+        error->all(FLERR, val.iarg, "Fix ave/chunk compute {} array is accessed out-of-range{}",
                    val.id, utils::errorurl(20));
 
     } else if (val.which == ArgInfo::FIX) {
@@ -289,7 +288,7 @@ FixAveChunk::FixAveChunk(LAMMPS *lmp, int narg, char **arg) :
         error->all(FLERR, val.iarg, "Fix ave/chunk fix {} does not calculate a per-atom array",
                    val.id);
       if (val.argindex && val.argindex > val.val.f->size_peratom_cols)
-        error->all(FLERR, val.iarg, "Fix ave/chunk fix {} vector is accessed out-of-range{}",
+        error->all(FLERR, val.iarg, "Fix ave/chunk fix {} array is accessed out-of-range{}",
                    val.id, utils::errorurl(20));
     } else if (val.which == ArgInfo::VARIABLE) {
       val.val.v = input->variable->find(val.id.c_str());
