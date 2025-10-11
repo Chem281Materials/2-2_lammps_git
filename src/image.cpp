@@ -272,7 +272,7 @@ void Image::view_params(double boxxlo, double boxxhi, double boxylo,
   if (ssao) {
     if (!random) random = new RanMars(lmp,seed+me);
     SSAORadius = maxdel * 0.05 * ssaoint;
-    SSAOSamples = static_cast<int>(8.0 + 32.0*ssaoint);
+    SSAOSamples = static_cast<int> (8.0 + 32.0*ssaoint);
     SSAOJitter = MY_PI / 12;
     ambientColor[0] = 0.5;
     ambientColor[1] = 0.5;
@@ -364,8 +364,8 @@ void Image::merge()
     MPI_Bcast(depthBuffer,npixels,MPI_DOUBLE,0,world);
     compute_SSAO();
 
-    int pixelstart = 3 * static_cast<int>(1.0*me/nprocs * npixels);
-    int pixelstop = 3 * static_cast<int>(1.0*(me+1)/nprocs * npixels);
+    int pixelstart = 3 * static_cast<int> (1.0*me/nprocs * npixels);
+    int pixelstop = 3 * static_cast<int> (1.0*(me+1)/nprocs * npixels);
     int mypixels = pixelstop - pixelstart;
 
     if (npixels % nprocs == 0) {
@@ -449,9 +449,12 @@ void Image::draw_axes(double (*axes)[3], double diameter)
    render pixel by pixel onto image plane with depth buffering
 ------------------------------------------------------------------------- */
 
-void Image::draw_sphere(const double *x, const double *surfaceColor, double diameter)
+void Image::draw_sphere(double *x, double *surfaceColor, double diameter)
 {
-  double xlocal[3];
+  int ix,iy;
+  double projRad;
+  double xlocal[3],surface[3];
+  double depth;
 
   xlocal[0] = x[0] - xctr;
   xlocal[1] = x[1] - yctr;
@@ -466,12 +469,12 @@ void Image::draw_sphere(const double *x, const double *surfaceColor, double diam
   double pixelWidth = (tanPerPixel > 0) ? tanPerPixel * dist :
     -tanPerPixel / zoom;
   double pixelRadiusFull = radius / pixelWidth;
-  int pixelRadius = std::lround(pixelRadiusFull) + 1;
+  int pixelRadius = static_cast<int> (pixelRadiusFull + 0.5) + 1;
 
   double xf = xmap / pixelWidth;
   double yf = ymap / pixelWidth;
-  int xc = static_cast<int>(xf);
-  int yc = static_cast<int>(yf);
+  int xc = static_cast<int> (xf);
+  int yc = static_cast<int> (yf);
   double width_error = xf - xc;
   double height_error = yf - yc;
 
@@ -480,26 +483,25 @@ void Image::draw_sphere(const double *x, const double *surfaceColor, double diam
   xc += width / 2;
   yc += height / 2;
 
-  for (int iy = yc - pixelRadius; iy <= yc + pixelRadius; iy++) {
-    for (int ix = xc - pixelRadius; ix <= xc + pixelRadius; ix++) {
+  for (iy = yc - pixelRadius; iy <= yc + pixelRadius; iy++) {
+    for (ix = xc - pixelRadius; ix <= xc + pixelRadius; ix++) {
       if (iy < 0 || iy >= height || ix < 0 || ix >= width) continue;
-      double surface[3];
 
       surface[1] = ((iy - yc) - height_error) * pixelWidth;
       surface[0] = ((ix - xc) - width_error) * pixelWidth;
-      double projRad = surface[0]*surface[0] + surface[1]*surface[1];
+      projRad = surface[0]*surface[0] + surface[1]*surface[1];
 
       // outside the sphere in the projected image
 
       if (projRad > radsq) continue;
       surface[2] = sqrt(radsq - projRad);
-      double depth = dist - surface[2];
+      depth = dist - surface[2];
 
       surface[0] /= radius;
       surface[1] /= radius;
       surface[2] /= radius;
 
-      draw_pixel(ix, iy, depth, surface, surfaceColor);
+      draw_pixel (ix, iy, depth, surface, surfaceColor);
     }
   }
 }
@@ -509,7 +511,7 @@ void Image::draw_sphere(const double *x, const double *surfaceColor, double diam
    render pixel by pixel onto image plane with depth buffering
 ------------------------------------------------------------------------- */
 
-void Image::draw_cube(const double *x, const double *surfaceColor, double diameter)
+void Image::draw_cube(double *x, double *surfaceColor, double diameter)
 {
   double xlocal[3],surface[3],normal[3];
   double t,tdir[3];
@@ -529,12 +531,12 @@ void Image::draw_cube(const double *x, const double *surfaceColor, double diamet
 
   double halfWidth = diameter;
   double pixelHalfWidthFull = halfWidth / pixelWidth;
-  int pixelHalfWidth = std::lround(pixelHalfWidthFull);
+  int pixelHalfWidth = static_cast<int> (pixelHalfWidthFull + 0.5);
 
   double xf = xmap / pixelWidth;
   double yf = ymap / pixelWidth;
-  int xc = static_cast<int>(xf);
-  int yc = static_cast<int>(yf);
+  int xc = static_cast<int> (xf);
+  int yc = static_cast<int> (yf);
   double width_error = xf - xc;
   double height_error = yf - yc;
 
@@ -585,19 +587,19 @@ void Image::draw_cube(const double *x, const double *surfaceColor, double diamet
           case 0:
             if (yin & zin) {
               depth = dist - t;
-              draw_pixel(ix, iy, depth, normal, surfaceColor);
+              draw_pixel (ix, iy, depth, normal, surfaceColor);
             }
             break;
           case 1:
             if (xin & zin) {
               depth = dist - t;
-              draw_pixel(ix, iy, depth, normal, surfaceColor);
+              draw_pixel (ix, iy, depth, normal, surfaceColor);
             }
             break;
           case 2:
             if (xin & yin) {
               depth = dist - t;
-              draw_pixel(ix, iy, depth, normal, surfaceColor);
+              draw_pixel (ix, iy, depth, normal, surfaceColor);
             }
             break;
           }
@@ -616,15 +618,17 @@ void Image::draw_cube(const double *x, const double *surfaceColor, double diamet
    if sflag = 3, draw both end spheres
 ------------------------------------------------------------------------- */
 
-void Image::draw_cylinder(const double *x, const double *y,
-                          const double *surfaceColor, double diameter, int sflag)
+void Image::draw_cylinder(double *x, double *y,
+                          double *surfaceColor, double diameter, int sflag)
 {
+  double surface[3], normal[3];
   double mid[3],xaxis[3],yaxis[3],zaxis[3];
   double camLDir[3], camLRight[3], camLUp[3];
   double zmin, zmax;
 
   if (sflag % 2) draw_sphere(x,surfaceColor,diameter);
-  if (sflag / 2) draw_sphere(y,surfaceColor,diameter);
+  if (sflag/2) draw_sphere(y,surfaceColor,diameter);
+
   double radius = 0.5*diameter;
   double radsq = radius*radius;
 
@@ -654,8 +658,8 @@ void Image::draw_cylinder(const double *x, const double *y,
 
   double xf = xmap / pixelWidth;
   double yf = ymap / pixelWidth;
-  int xc = static_cast<int>(xf);
-  int yc = static_cast<int>(yf);
+  int xc = static_cast<int> (xf);
+  int yc = static_cast<int> (yf);
   double width_error = xf - xc;
   double height_error = yf - yc;
 
@@ -666,8 +670,8 @@ void Image::draw_cylinder(const double *x, const double *y,
 
   double pixelHalfWidthFull = (rasterWidth * 0.5) / pixelWidth;
   double pixelHalfHeightFull = (rasterHeight * 0.5) / pixelWidth;
-  int pixelHalfWidth = std::lround(pixelHalfWidthFull);
-  int pixelHalfHeight = std::lround(pixelHalfHeightFull);
+  int pixelHalfWidth = static_cast<int> (pixelHalfWidthFull + 0.5);
+  int pixelHalfHeight = static_cast<int> (pixelHalfHeightFull + 0.5);
 
   if (zaxis[0] == camDir[0] && zaxis[1] == camDir[1] && zaxis[2] == camDir[2])
     return;
@@ -699,7 +703,6 @@ void Image::draw_cylinder(const double *x, const double *y,
     for (int ix = xc - pixelHalfWidth; ix <= xc + pixelHalfWidth; ix ++) {
       if (iy < 0 || iy >= height || ix < 0 || ix >= width) continue;
 
-      double surface[3], normal[3];
       double sy = ((iy - yc) - height_error) * pixelWidth;
       double sx = ((ix - xc) - width_error) * pixelWidth;
       surface[0] = camLRight[0] * sx + camLUp[0] * sy;
@@ -736,7 +739,7 @@ void Image::draw_cylinder(const double *x, const double *y,
       surface[2] = MathExtra::dot3 (normal, camLDir);
 
       double depth = dist - t;
-      draw_pixel(ix, iy, depth, surface, surfaceColor);
+      draw_pixel (ix, iy, depth, surface, surfaceColor);
     }
   }
 }
@@ -745,7 +748,7 @@ void Image::draw_cylinder(const double *x, const double *y,
    draw triangle with 3 corner points x,y,z and surfaceColor
 ------------------------------------------------------------------------- */
 
-void Image::draw_triangle(const double *x, const double *y, const double *z, const double *surfaceColor)
+void Image::draw_triangle(double *x, double *y, double *z, double *surfaceColor)
 {
   double d1[3], d1len, d2[3], d2len, normal[3], invndotd;
   double xlocal[3], ylocal[3], zlocal[3];
@@ -801,8 +804,8 @@ void Image::draw_triangle(const double *x, const double *y, const double *z, con
 
   double xf = xmap / pixelWidth;
   double yf = ymap / pixelWidth;
-  int xc = static_cast<int>(xf);
-  int yc = static_cast<int>(yf);
+  int xc = static_cast<int> (xf);
+  int yc = static_cast<int> (yf);
   double width_error = xf - xc;
   double height_error = yf - yc;
 
@@ -815,10 +818,10 @@ void Image::draw_triangle(const double *x, const double *y, const double *z, con
   double pixelRightFull = rasterRight / pixelWidth;
   double pixelDownFull = rasterDown / pixelWidth;
   double pixelUpFull = rasterUp / pixelWidth;
-  int pixelLeft = std::lround(pixelLeftFull);
-  int pixelRight = std::lround(pixelRightFull);
-  int pixelDown = std::lround(pixelDownFull);
-  int pixelUp = std::lround(pixelUpFull);
+  int pixelLeft = static_cast<int> (pixelLeftFull + 0.5);
+  int pixelRight = static_cast<int> (pixelRightFull + 0.5);
+  int pixelDown = static_cast<int> (pixelDownFull + 0.5);
+  int pixelUp = static_cast<int> (pixelUpFull + 0.5);
 
   for (int iy = yc - pixelDown; iy <= yc + pixelUp; iy ++) {
     for (int ix = xc - pixelLeft; ix <= xc + pixelRight; ix ++) {
@@ -885,7 +888,7 @@ void Image::draw_triangle(const double *x, const double *y, const double *z, con
 /* ---------------------------------------------------------------------- */
 
 void Image::draw_pixel(int ix, int iy, double depth,
-                       const double *surface, const double *surfaceColor)
+                           double *surface, double *surfaceColor)
 {
   double diffuseKey,diffuseFill,diffuseBack,specularKey;
   if (depth < 0 || (depthBuffer[ix + iy*width] >= 0 &&
@@ -953,11 +956,11 @@ void Image::compute_SSAO()
   // x = column # from 0 to width-1
   // y = row # from 0 to height-1
 
-  int pixelstart = static_cast<int>(1.0*me/nprocs * npixels);
-  int pixelstop = static_cast<int>(1.0*(me+1)/nprocs * npixels);
+  int pixelstart = static_cast<int> (1.0*me/nprocs * npixels);
+  int pixelstop = static_cast<int> (1.0*(me+1)/nprocs * npixels);
 
   // file buffer with random numbers to avoid race conditions
-  auto *uniform = new double[pixelstop - pixelstart];
+  double *uniform = new double[pixelstop - pixelstart];
   for (int i = 0; i < pixelstop - pixelstart; ++i) uniform[i] = random->uniform();
 
 #if defined(_OPENMP)
@@ -989,8 +992,8 @@ void Image::compute_SSAO()
 
       // Bresenham's line algorithm to march over depthBuffer
 
-      int dx = static_cast<int>(hx * pixelRadius);
-      int dy = static_cast<int>(hy * pixelRadius);
+      int dx = static_cast<int> (hx * pixelRadius);
+      int dy = static_cast<int> (hy * pixelRadius);
       int ex = x + dx;
       if (ex < 0) { ex = 0; } if (ex >= width) { ex = width - 1; }
       int ey = y + dy;
@@ -1148,7 +1151,7 @@ void Image::write_PNG(FILE *fp)
   png_set_text(png_ptr,info_ptr,text_ptr,1);
   png_write_info(png_ptr,info_ptr);
 
-  auto *row_pointers = new png_bytep[height/aafactor];
+  auto row_pointers = new png_bytep[height/aafactor];
   for (int i=0; i < height/aafactor; ++i)
     row_pointers[i] = (png_bytep) &writeBuffer[((height/aafactor)-i-1)*3*(width/aafactor)];
 
@@ -1782,7 +1785,7 @@ ColorMap::~ColorMap()
 }
 
 /* ----------------------------------------------------------------------
-   redefine color map
+   redefine a color map
    args = lo hi style delta N entry1 entry2 ... entryN as defined by caller
    return 1 if any error in args, else return 0
 ------------------------------------------------------------------------- */
@@ -1846,13 +1849,11 @@ int ColorMap::reset(int narg, char **arg)
         mentry[i].lo = NUMERIC;
         mentry[i].lvalue = utils::numeric(FLERR,arg[n],false,lmp);
       } else if (strcmp(arg[n],"min") == 0) mentry[i].lo = MINVALUE;
-      else if (strcmp(arg[n],"max") == 0) mentry[i].lo = MAXVALUE;
       else return 1;
       if (!islower(arg[n+1][0])) {
         mentry[i].hi = NUMERIC;
         mentry[i].hvalue = utils::numeric(FLERR,arg[n+1],false,lmp);
-      } else if (strcmp(arg[n+1],"min") == 0) mentry[i].hi = MINVALUE;
-      else if (strcmp(arg[n+1],"max") == 0) mentry[i].hi = MAXVALUE;
+      } else if (strcmp(arg[n+1],"max") == 0) mentry[i].hi = MAXVALUE;
       else return 1;
       mentry[i].color = image->color2rgb(arg[n+2]);
       n += 3;
@@ -1864,7 +1865,7 @@ int ColorMap::reset(int narg, char **arg)
       // current code is just 1st nentry values of ALL or USER
       // need to comment out error check in DumpImage::modify_param()
       //   for amap check on (narg < n) to get it to work
-      // need to add extra logic here to check not accessing undefined colors
+      // need to add extra logic here to ensure not accessinging undefined colors
       if (i == 0) {
         if (n+1 > narg) return 1;
         if (strcmp(arg[n],"ALL") == 0) expandflag = 1;
@@ -1880,6 +1881,9 @@ int ColorMap::reset(int narg, char **arg)
       }
       n += 1;
     }
+
+    // error return if color string was not recognized
+
     if (mentry[i].color == nullptr) return 1;
   }
 
@@ -1887,8 +1891,11 @@ int ColorMap::reset(int narg, char **arg)
     if (nentry < 2) return 1;
     if (mentry[0].single != MINVALUE || mentry[nentry-1].single != MAXVALUE)
       return 1;
-    for (int i = 2; i < nentry-1; i++)
+    for (int i = 1; i < nentry-1; i++)
+      if (mentry[i].single != NUMERIC) return 1;
+    for (int i = 2; i < nentry-1; i++) {
       if (mentry[i].svalue <= mentry[i-1].svalue) return 1;
+    }
   } else if (mstyle == DISCRETE) {
     if (nentry < 1) return 1;
     if (mentry[nentry-1].lo != MINVALUE || mentry[nentry-1].hi != MAXVALUE)
@@ -1927,7 +1934,7 @@ int ColorMap::minmax(double mindynamic, double maxdynamic)
     if (mrange == ABSOLUTE) mentry[nentry-1].svalue = hicurrent;
     else mentry[nentry-1].svalue = 1.0;
 
-    // error in ABSOLUTE mode if new lo/hi current cause
+    // error in ABSOLUTE mode if current lo/hi values cause
     // first/last entry to become lo > hi with adjacent entry
 
     if (mrange == ABSOLUTE) {
@@ -1949,6 +1956,23 @@ int ColorMap::minmax(double mindynamic, double maxdynamic)
         else mentry[i].hvalue = 1.0;
       }
     }
+
+  // set rounddown_flag if bin boundary is essentially at hicurrent
+  // this is to prevent all atoms with values >= hicurrent being assigned
+  //   the color for a bin starting at highcurrent,
+  //   more sensible to assign them color for bin ending at hicurrent
+  // rounddown_flag is used in value2color()
+
+  } else if (mstyle == SEQUENTIAL) {
+    // NOTE: need to formalize and pre-set these 2 epsilon constants
+    double epsbin;
+    if (mrange == ABSOLUTE) epsbin = (hicurrent-locurrent) * 1.0e-12;
+    else epsbin = 1.0e-9;
+
+    int ibin = static_cast<int> ((hicurrent-locurrent) * mbinsizeinv);
+    int jbin = static_cast<int> ((hicurrent-locurrent-epsbin) * mbinsizeinv);
+    if (jbin < ibin) rounddown_flag = 1;
+    else rounddown_flag = 0;
   }
 
   return 0;
@@ -1961,7 +1985,7 @@ int ColorMap::minmax(double mindynamic, double maxdynamic)
 
 double *ColorMap::value2color(double value)
 {
-  double lo;//,hi;
+  double lo,hi;
 
   value = MAX(value,locurrent);
   value = MIN(value,hicurrent);
@@ -1970,10 +1994,10 @@ double *ColorMap::value2color(double value)
     if (locurrent == hicurrent) value = 0.0;
     else value = (value-locurrent) / (hicurrent-locurrent);
     lo = 0.0;
-    //hi = 1.0;
+    hi = 1.0;
   } else {
     lo = locurrent;
-    //hi = hicurrent;
+    hi = hicurrent;
   }
 
   if (mstyle == CONTINUOUS) {
@@ -1994,7 +2018,8 @@ double *ColorMap::value2color(double value)
       if (value >= mentry[i].lvalue && value <= mentry[i].hvalue)
         return mentry[i].color;
   } else {
-    int ibin = static_cast<int>((value-lo) * mbinsizeinv);
+    int ibin = static_cast<int> ((value-lo) * mbinsizeinv);
+    if (value == hi && rounddown_flag) ibin--;
     return mentry[ibin%nentry].color;
   }
 
